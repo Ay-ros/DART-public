@@ -2,6 +2,14 @@
 
 DART helps an office follow a document from its first submission to its final action. A sender can attach a file, choose recipients and see who has received it. Recipients can record actions, forward the document and track related work.
 
+[Open the live DART application](https://dart-hosted-free.onrender.com/)
+
+> **Note for the IT 101 instructor**
+>
+> For security and privacy, this submission excludes the live deployment’s credentials, environment values, user accounts, database contents and uploaded documents. The deployment files are templates for setting up a separate instance.
+>
+> To run and evaluate this copy, follow [Run locally](#run-locally) and create your own administrator account with `createsuperuser`. You can then [try a document handoff](#try-a-document-handoff) using sample data. Your local changes will not affect the live application.
+
 ## How routing works
 
 | Workflow | Who can act |
@@ -51,7 +59,7 @@ To run the tests, use the same environment and run `.\.venv\Scripts\python.exe m
 | [templates](templates) and [static](static) | Django pages, styles, scripts and fonts |
 | [dart/hosted_settings.py](dart/hosted_settings.py) | Hosted database, storage and HTTPS configuration |
 
-## Deployment
+## Optional deployment for a separate instance
 
 The hosted setup uses a Render web service running Django through Gunicorn, Neon PostgreSQL for application data and a private Neon Object Storage bucket for uploads. WhiteNoise serves static files. This repository is a source snapshot with its own history. The live service is managed separately.
 
