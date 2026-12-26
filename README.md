@@ -73,8 +73,16 @@ Email delivery requires a configured mail provider. No scheduled jobs or backups
 
 Use test data for demonstrations. Keep real documents, profile images, signatures, database backups, passwords and API keys out of version control. The public copy excludes runtime data and deployment credentials. CSV imports omit passwords. New imported accounts need a password set through Django admin before sign-in.
 
-## Contributors
+## IT 101 project team
 
-- Ayo Rosario M. Balajeboco
-- Adrian Seibarh N. Labadia
-- Prince Charles Aninon
+| Name | Role |
+| --- | --- |
+| Prince Charles A. Aniñon | Development team member |
+| Ayo Rosario M. Balajeboco | Project leader |
+| Achilles Mohan M. Mella | Team member |
+| Fatima Nicole M. Cantutay | Team member |
+| Jasper O. Densing | Team member |
+
+## Original project contributor
+
+**Adrian Seibarh N. Labadia** served as a developer and quality assessor on the original DART team. He is not a member of the IT 101 group.
