@@ -1,4 +1,4 @@
-# DART · Document Action and Routing Tracker
+# DART · Document and Assignment Routing Tracker
 
 DART helps an office follow a document from its first submission to its final action. A sender can attach a file, choose recipients and see who has received it. Recipients can record actions, forward the document and track related work.
 
