@@ -1,0 +1,918 @@
+{% extends 'base.html' %}
+{% load static %}
+
+{% block title %}DART - Incoming Documents{% endblock %}
+
+{% block extra_css %}
+<meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
+<meta http-equiv="Pragma" content="no-cache">
+<meta http-equiv="Expires" content="0">
+<link href="https://cdn.jsdelivr.net/npm/select2@4.1.0-rc.0/dist/css/select2.min.css" rel="stylesheet" />
+{% endblock %}
+
+{% block content %}
+{{ incoming_trackings|json_script:"incoming-tracking-data" }}
+<!--Start Dashboard Content-->
+<div class="row">
+  <div class="col-12 col-lg-12">
+    <div class="card">
+      <div class="card-header">
+        <div class="d-flex justify-content-between align-items-center flex-wrap">
+          <h6 class="text-dark mb-0">Incoming Documents</h6>
+          <div class="card-header-actions d-flex align-items-center">
+            <button type="button" id="receiveFromQrOpenBtn" class="btn btn-outline-primary btn-sm" data-toggle="modal" data-target="#receiveFromQrModal">
+              <i class="fa fa-qrcode mr-1"></i> Receive from QR
+            </button>
+            <button type="button" id="filterToggle" class="btn btn-outline-secondary btn-sm">
+              <i class="fa fa-filter mr-1"></i> Filters
+            </button>
+          </div>
+        </div>
+        <div id="filterPanel" class="filter-panel mt-3" style="display: none;">
+          <div class="row">
+            <div class="col-md-3">
+              <label for="priorityFilter" class="form-label text-dark">Priority</label>
+              <select class="form-control" id="priorityFilter">
+                <option value="">All Priorities</option>
+                <option value="OVERDUE">Overdue</option>
+                <option value="HIGH">High</option>
+                <option value="MEDIUM">Medium</option>
+                <option value="LOW">Low</option>
+              </select>
+            </div>
+            <div class="col-md-3">
+              <label for="statusFilter" class="form-label text-dark">Status</label>
+              <select class="form-control" id="statusFilter">
+                <option value="">All Statuses</option>
+                <option value="PENDING">Pending</option>
+                <option value="IN_PROGRESS">In Progress</option>
+                <option value="CLOSED">Closed</option>
+              </select>
+            </div>
+            <div class="col-md-3">
+              <label for="workflowFilter" class="form-label text-dark">Workflow</label>
+              <select class="form-control" id="workflowFilter">
+                <option value="">All Workflows</option>
+                <option value="SEQUENTIAL">Sequential</option>
+                <option value="COLLABORATIVE">Collaborative</option>
+                <option value="PARALLEL">Parallel</option>
+              </select>
+            </div>
+            <div class="col-md-3">
+              <label for="searchInput" class="form-label text-dark">Search</label>
+              <input type="text" class="form-control" id="searchInput" placeholder="Search title...">
+            </div>
+          </div>
+          {% include 'partials/filter_reset.html' %}
+        </div>
+      </div>
+      <div class="card-body p-0">
+        <div class="table-responsive">
+          <table class="table align-items-center table-flush table-borderless">
+            <thead>
+              <tr>
+                <th style="width:36px;"><input type="checkbox" id="selectAllDocs"></th>
+                <th>Tracking No.</th>
+                <th>Document Name</th>
+                <th>Forwarded By</th>
+                <th>Created Date</th>
+                <th>Deadline</th>
+                <th>Priority</th>
+                <th>Workflow</th>
+                <th>Status</th>
+              </tr>
+            </thead>
+            <tbody>
+              {% for document in documents %}
+              {% with priority_info=document.get_priority_info %}
+              <tr data-document-id="{{ document.id }}" 
+                  data-priority="{{ priority_info.current|lower }}" 
+                  data-status="{{ document.status|lower }}" 
+                  data-workflow="{{ document.workflow_type|lower }}">
+                <td><input type="checkbox" class="doc-checkbox" data-document-id="{{ document.id }}" data-tracking-number="{{ document.tracking_number }}"></td>
+                <td class="tracking-no" title="{{ document.tracking_number }}">{{ document.tracking_number }}</td>
+                <td class="doc-name">
+                  <a href="#" class="open-doc-modal"
+                     title="{{ document.title|escape }}"
+                     data-toggle="modal"
+                     data-target="#docDetailsModal"
+                     data-title="{{ document.title|escapejs }}"
+                     data-origin="{% if document.origin_user %}{{ document.origin_user.get_full_name }}{% if document.origin_user.profile %}
+{{ document.origin_user.profile.department }}
+{{ document.origin_user.profile.role }}{% endif %}{% else %}{{ document.origin|default:'N/A' }}{% endif %}"
+                     data-type="{{ document.get_document_type_display|escapejs }}"
+                     data-deadline="{{ document.deadline|date:'M d, Y, h:i A'|default:'No deadline'|escapejs }}"
+                     data-status="{{ document.get_status_display|escapejs }}"
+                     data-remarks="{{ document.remarks|default:'N/A'|escapejs }}"
+                     data-file-url="{% if document.file %}{% url 'serve_document_file' document.id %}{% else %}#{% endif %}"
+                     data-file-name="{{ document.file_name|default:''|escape }}"
+                     data-document-id="{{ document.id }}"
+                     data-workflow-type="{{ document.workflow_type }}">
+                    {{ document.title }}
+                  </a>
+                </td>
+                <td>
+                  {% if document.forwarded_by %}
+                    <div class="recipient-details">
+                      <span class="recipient-name">{{ document.forwarded_by.get_full_name }}</span>
+                      {% if document.forwarded_by.profile.department or document.forwarded_by.profile.role %}
+                        <span class="recipient-info">
+                          {% if document.forwarded_by.profile.department %}{{ document.forwarded_by.profile.department }}{% endif %}{% if document.forwarded_by.profile.department and document.forwarded_by.profile.role %} · {% endif %}{% if document.forwarded_by.profile.role %}{{ document.forwarded_by.profile.role }}{% endif %}
+                        </span>
+                      {% endif %}
+                    </div>
+                  {% else %}
+                    <span class="text-muted">N/A</span>
+                  {% endif %}
+                </td>
+                <td class="date-cell">{{ document.created_at|date:"M d, Y" }}<br>{{ document.created_at|date:"h:i A" }}</td>
+                <td class="date-cell">
+                  {% if document.deadline %}
+                    {{ document.deadline|date:"M d, Y" }}<br>{{ document.deadline|date:"h:i A" }}
+                  {% else %}
+                    <span class="text-muted">No deadline</span>
+                  {% endif %}
+                </td>
+                <td>
+                    {% if priority_info.current == 'OVERDUE' %}
+                      <span class="badge badge-overdue priority-badge critical">
+                        {{ priority_info.current }}
+                        <div class="priority-tooltip">
+                          OVERDUE by {{ priority_info.days_until_deadline }} day{{ priority_info.days_until_deadline|pluralize }}<br>
+                          Original priority: {{ priority_info.original }}
+                        </div>
+                      </span>
+                    {% elif priority_info.current == 'HIGH' %}
+                      <span class="badge badge-danger priority-badge 
+                                   {% if priority_info.is_adjusted %}adjusted{% endif %}
+                                   {% if priority_info.urgency_level == 'critical' %}critical{% endif %}">
+                        {{ priority_info.current }}
+                        <div class="priority-tooltip">
+                          {% if priority_info.is_adjusted %}
+                            Auto-adjusted from {{ priority_info.original }}<br>
+                          {% endif %}
+                          Deadline: {{ priority_info.deadline_status.status|title }}
+                          {% if priority_info.days_until_deadline %}
+                            ({{ priority_info.days_until_deadline }} days)
+                          {% endif %}
+                        </div>
+                      </span>
+                    {% elif priority_info.current == 'MEDIUM' %}
+                      <span class="badge badge-warning priority-badge 
+                                   {% if priority_info.is_adjusted %}adjusted{% endif %}
+                                   {% if priority_info.urgency_level == 'high' %}critical{% endif %}">
+                        {{ priority_info.current }}
+                        <div class="priority-tooltip">
+                          {% if priority_info.is_adjusted %}
+                            Auto-adjusted from {{ priority_info.original }}<br>
+                          {% endif %}
+                          Deadline: {{ priority_info.deadline_status.status|title }}
+                          {% if priority_info.days_until_deadline %}
+                            ({{ priority_info.days_until_deadline }} days)
+                          {% endif %}
+                        </div>
+                      </span>
+                    {% elif priority_info.current == 'LOW' %}
+                      <span class="badge badge-success priority-badge {% if priority_info.is_adjusted %}adjusted{% endif %}">
+                        {{ priority_info.current }}
+                        <div class="priority-tooltip">
+                          {% if priority_info.is_adjusted %}
+                            Auto-adjusted from {{ priority_info.original }}<br>
+                          {% endif %}
+                          Deadline: {{ priority_info.deadline_status.status|title }}
+                          {% if priority_info.days_until_deadline %}
+                            ({{ priority_info.days_until_deadline }} days)
+                          {% endif %}
+                        </div>
+                      </span>
+                    {% else %}
+                      <span class="badge badge-secondary priority-badge {% if priority_info.is_adjusted %}adjusted{% endif %}">
+                        {{ priority_info.current }}
+                        <div class="priority-tooltip">
+                          {% if priority_info.is_adjusted %}
+                            Auto-adjusted from {{ priority_info.original }}<br>
+                          {% endif %}
+                          No deadline set
+                        </div>
+                      </span>
+                    {% endif %}
+                </td>
+                <td>
+                  {% if document.workflow_type == 'SEQUENTIAL' %}
+                    <span class="badge badge-info workflow-badge">Sequential</span>
+                    {% with current_recipient=document.get_current_recipient %}
+                      {% if current_recipient and current_recipient.user == user %}
+                        <div class="workflow-info">
+                          <small class="text-success">Ready for your review</small>
+                        </div>
+                      {% endif %}
+                    {% endwith %}
+                  {% elif document.workflow_type == 'COLLABORATIVE' %}
+                    <span class="badge badge-warning workflow-badge">Collaborative</span>
+                  {% else %}
+                    <span class="badge badge-primary workflow-badge">Parallel</span>
+                  {% endif %}
+                </td>
+                <td>
+                  {% if document.status == 'PENDING' %}
+                    <span class="badge badge-warning status-badge">{{ document.get_status_display }}</span>
+                  {% elif document.status == 'IN_PROGRESS' %}
+                    <span class="badge badge-info status-badge">{{ document.get_status_display }}</span>
+                  {% elif document.status == 'COMPLETED' %}
+                    <span class="badge badge-success status-badge">{{ document.get_status_display }}</span>
+                  {% elif document.status == 'CLOSED' %}
+                    <span class="badge badge-secondary status-badge">{{ document.get_status_display }}</span>
+                  {% else %}
+                    <span class="badge badge-light status-badge">{{ document.get_status_display }}</span>
+                  {% endif %}
+                </td>
+              </tr>
+              {% endwith %}
+              {% empty %}
+                                          <tr>
+                <td colspan="9" class="text-center text-muted py-4">No incoming documents.</td>
+              </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+        <div class="card-footer bg-white border-top d-flex align-items-center py-2 px-3">
+          <button type="button" class="btn btn-primary btn-sm" id="receiveTableBtn">
+            <i class="fa fa-check mr-1"></i> Receive
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Receive from QR (modal) -->
+<div class="modal fade" id="receiveFromQrModal" tabindex="-1" role="dialog" aria-labelledby="receiveFromQrModalLabel" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable receive-qr-dialog" role="document">
+    <div class="modal-content receive-qr-content">
+      <div class="modal-header doc-modal-header">
+        <h5 class="modal-title mb-0" id="receiveFromQrModalLabel">Receive from QR</h5>
+        <button type="button" class="close text-white" data-dismiss="modal" aria-label="Close">
+          <span aria-hidden="true">&times;</span>
+        </button>
+      </div>
+      <div class="modal-body receive-qr-body">
+        <p class="scan-lead text-muted mb-2">Scan a document QR, choose a photo, or enter the tracking number.</p>
+
+        <div class="scan-workspace scan-workspace--modal">
+          <div id="incomingQrReader" class="scan-reader scan-reader--compact" aria-label="QR camera preview"></div>
+          <div class="scan-actions">
+            <button type="button" class="btn btn-primary btn-sm" id="incomingQrStartCam">
+              <i class="fa fa-video-camera mr-1" aria-hidden="true"></i>Camera
+            </button>
+            <button type="button" class="btn btn-outline-secondary btn-sm" id="incomingQrPickFile">
+              <i class="fa fa-image mr-1" aria-hidden="true"></i>Image
+            </button>
+            <input type="file" id="incomingQrFileInput" accept="image/*" capture="environment" class="d-none">
+          </div>
+          <p id="incomingQrMessage" class="scan-hint text-muted small mb-0" role="status"></p>
+        </div>
+
+        <div class="receive-qr-manual">
+          <label class="form-label mb-1" for="incomingQrTrackingInput">Tracking number</label>
+          <div class="receive-qr-manual-row">
+            <input type="text" class="form-control form-control-sm" id="incomingQrTrackingInput" placeholder="e.g. BSBA-Memo-2526-000001" autocomplete="off">
+            <button class="btn btn-primary btn-sm" type="button" id="incomingQrReceiveBtn">
+              <i class="fa fa-check mr-1" aria-hidden="true"></i>Receive
+            </button>
+          </div>
+        </div>
+      </div>
+      <div class="modal-footer doc-modal-footer receive-qr-footer">
+        <button type="button" class="btn btn-outline-secondary btn-sm" data-dismiss="modal">Close</button>
+      </div>
+    </div>
+  </div>
+</div>
+<!--End Dashboard Content-->
+{% endblock %}
+
+{% block extra_js %}
+<script src="https://cdn.jsdelivr.net/npm/html5-qrcode@2.3.8/html5-qrcode.min.js" crossorigin="anonymous"></script>
+<!-- Select2 JS -->
+<script src="https://cdn.jsdelivr.net/npm/select2@4.1.0-rc.0/dist/js/select2.min.js"></script>
+<script>
+$(document).ready(function() {
+    var INCOMING_TRACKINGS = [];
+    try {
+        var td = document.getElementById('incoming-tracking-data');
+        if (td && td.textContent) {
+            INCOMING_TRACKINGS = JSON.parse(td.textContent);
+        }
+    } catch (e) {
+        console.warn('incoming tracking list parse', e);
+    }
+
+    function setIncomingQrMessage(msg, isError) {
+        var el = $('#incomingQrMessage');
+        el.text(msg || '');
+        el.toggleClass('text-danger', !!isError);
+        el.toggleClass('text-muted', !isError && !!msg);
+    }
+
+    function submitReceiveDocuments(trackingNumbers, options) {
+        options = options || {};
+        if (!trackingNumbers || !trackingNumbers.length) {
+            alert('Please select at least one document to receive.');
+            return;
+        }
+        var msg = options.confirmMessage || 'Are you sure you want to receive the selected document(s)?';
+        if (!confirm(msg)) {
+            return;
+        }
+        $.ajax({
+            url: '{% url "receive_document" %}',
+            method: 'POST',
+            data: {
+                'document_ids[]': trackingNumbers,
+                'csrfmiddlewaretoken': '{{ csrf_token }}'
+            },
+            success: function(response) {
+                if (response.status === 'success') {
+                    window.location.href = response.redirect_url;
+                } else {
+                    alert('Error: ' + response.message);
+                }
+            },
+            error: function(xhr) {
+                alert('Error receiving document: ' + (xhr.responseJSON ? xhr.responseJSON.message : 'Unknown error'));
+            }
+        });
+    }
+
+    function parseTrackingFromQrText(text) {
+        var t = (text || '').trim();
+        if (!t) return null;
+        if (t.indexOf('http://') === 0 || t.indexOf('https://') === 0) {
+            try {
+                var u = new URL(t);
+                if (u.origin !== window.location.origin) return null;
+                var path = u.pathname;
+                var m = path.match(/^\/q\/([^/]+)\/?$/);
+                if (m) return decodeURIComponent(m[1]);
+            } catch (e) {}
+            return null;
+        }
+        var m2 = t.match(/^DART:([\w\-.]+)$/i);
+        if (m2) return m2[1];
+        if (/^[\w\-.]+$/.test(t) && t.indexOf('/') === -1 && t.length > 3) return t;
+        return null;
+    }
+
+    function receiveFromQrTracking(tracking, opts) {
+        opts = opts || {};
+        var t = (tracking || '').trim();
+        if (!t) {
+            setIncomingQrMessage('Enter a tracking number or scan a QR code.', true);
+            return;
+        }
+        var inList = INCOMING_TRACKINGS.indexOf(t) !== -1;
+        if (!inList && !opts.force) {
+            if (!confirm('This tracking number is not in your current incoming list. Try to receive anyway?')) {
+                return;
+            }
+        }
+        var titleHint = '';
+        var $row = $('.doc-checkbox').filter(function() {
+            return String($(this).data('tracking-number')) === t;
+        }).closest('tr');
+        if ($row.length) {
+            var title = $row.find('.doc-name a').first().text().trim();
+            if (title) titleHint = '\n\nDocument: ' + title;
+        }
+        submitReceiveDocuments([t], { confirmMessage: 'Receive document ' + t + '?' + titleHint });
+    }
+
+    var sp = new URLSearchParams(window.location.search);
+    var qrt = sp.get('qr_receive');
+    if (qrt) {
+        sp.delete('qr_receive');
+        var nqs = sp.toString();
+        window.history.replaceState({}, '', window.location.pathname + (nqs ? '?' + nqs : '') + window.location.hash);
+        $('#receiveFromQrModal').modal('show');
+        receiveFromQrTracking(decodeURIComponent(qrt), { force: true });
+    }
+
+    $('#receiveFromQrModal').on('show.bs.modal', function() {
+        var el = document.getElementById('incomingQrReader');
+        if (el) {
+          el.innerHTML = '';
+          el.classList.remove('is-active');
+        }
+        incomingQrScanner = null;
+        incomingQrCamOn = false;
+        setIncomingQrMessage('');
+        $('#incomingQrTrackingInput').val('');
+    });
+
+    $('#receiveFromQrModal').on('hidden.bs.modal', function() {
+        stopIncomingQrCam();
+        try {
+            if (incomingQrScanner && typeof incomingQrScanner.clear === 'function') {
+                incomingQrScanner.clear();
+            }
+        } catch (e) { /* ignore */ }
+        incomingQrScanner = null;
+        incomingQrCamOn = false;
+        var el = document.getElementById('incomingQrReader');
+        if (el) {
+          el.innerHTML = '';
+          el.classList.remove('is-active');
+        }
+        setIncomingQrMessage('');
+        $('#incomingQrTrackingInput').val('');
+    });
+
+    $('#incomingQrReceiveBtn').on('click', function() {
+        receiveFromQrTracking($('#incomingQrTrackingInput').val(), {});
+    });
+    $('#incomingQrTrackingInput').on('keydown', function(e) {
+        if (e.key === 'Enter') {
+            e.preventDefault();
+            $('#incomingQrReceiveBtn').click();
+        }
+    });
+
+    var incomingQrScanner = null;
+    var incomingQrCamOn = false;
+
+    function stopIncomingQrCam() {
+        var el = document.getElementById('incomingQrReader');
+        if (!incomingQrScanner || !incomingQrCamOn) {
+            if (el) el.classList.remove('is-active');
+            return;
+        }
+        incomingQrScanner.stop().then(function() {
+            incomingQrCamOn = false;
+            if (el) el.classList.remove('is-active');
+        }).catch(function() {
+            incomingQrCamOn = false;
+            if (el) el.classList.remove('is-active');
+        });
+    }
+
+    function handleIncomingQrDecoded(decodedText) {
+        var tn = parseTrackingFromQrText(decodedText);
+        if (!tn) {
+            setIncomingQrMessage('No DART document link found. Scan a QR from your PDF or enter the tracking number.', true);
+            return;
+        }
+        stopIncomingQrCam();
+        $('#incomingQrTrackingInput').val(tn);
+        setIncomingQrMessage('Found tracking: ' + tn + '. Confirm the receive prompt.', false);
+        receiveFromQrTracking(tn, {});
+    }
+
+    $('#incomingQrStartCam').on('click', function() {
+        if (typeof Html5Qrcode === 'undefined') {
+            setIncomingQrMessage('Scanner library failed to load. Refresh the page.', true);
+            return;
+        }
+        if (!incomingQrScanner) {
+            incomingQrScanner = new Html5Qrcode('incomingQrReader');
+        }
+        if (incomingQrCamOn) {
+            stopIncomingQrCam();
+            setIncomingQrMessage('Camera stopped.');
+            return;
+        }
+        var cfg = { fps: 8, qrbox: { width: 140, height: 140 } };
+        incomingQrScanner.start(
+            { facingMode: 'environment' },
+            cfg,
+            function(decodedText) { handleIncomingQrDecoded(decodedText); },
+            function() {}
+        ).then(function() {
+            incomingQrCamOn = true;
+            var el = document.getElementById('incomingQrReader');
+            if (el) el.classList.add('is-active');
+            setIncomingQrMessage('Point the camera at the QR on the document.');
+        }).catch(function() {
+            setIncomingQrMessage('Could not start the camera. Use “Choose image” or type the tracking number.', true);
+        });
+    });
+
+    $('#incomingQrPickFile').on('click', function() {
+        $('#incomingQrFileInput').click();
+    });
+
+    $('#incomingQrFileInput').on('change', function(e) {
+        var f = e.target.files && e.target.files[0];
+        if (!f) return;
+        if (typeof Html5Qrcode === 'undefined') {
+            setIncomingQrMessage('Scanner library failed to load.', true);
+            return;
+        }
+        if (!incomingQrScanner) {
+            incomingQrScanner = new Html5Qrcode('incomingQrReader');
+        }
+        stopIncomingQrCam();
+        setIncomingQrMessage('Reading QR from image…');
+        incomingQrScanner.scanFile(f, true).then(function(text) {
+            handleIncomingQrDecoded(text);
+        }).catch(function() {
+            setIncomingQrMessage('No QR code found in this image.', true);
+        });
+        e.target.value = '';
+    });
+
+    // Track last visit time to detect stale data
+    var lastVisitTime = new Date().getTime();
+    
+    // Refresh page when it becomes visible (when switching tabs)
+    document.addEventListener('visibilitychange', function() {
+        if (document.visibilityState === 'visible') {
+            // Check if we need to reload based on time elapsed (reload if more than 1 second)
+            var currentTime = new Date().getTime();
+            var timeDiff = currentTime - lastVisitTime;
+            
+            if (timeDiff > 1000) { // 1 second threshold
+                ;
+                // Add a timestamp parameter to force a fresh reload
+                window.location.href = window.location.pathname + '?t=' + new Date().getTime();
+            }
+        } else {
+            // Update the last visit time when page becomes hidden
+            lastVisitTime = new Date().getTime();
+        }
+    });
+
+    // Handle "Select All" checkbox
+    $('#selectAllDocs').change(function() {
+        $('.doc-checkbox').prop('checked', $(this).prop('checked'));
+    });
+
+    // Handle individual checkboxes
+    $('.doc-checkbox').change(function() {
+        if (!$(this).prop('checked')) {
+            $('#selectAllDocs').prop('checked', false);
+        } else {
+            // Check if all checkboxes are checked
+            var allChecked = true;
+            $('.doc-checkbox').each(function() {
+                if (!$(this).prop('checked')) {
+                    allChecked = false;
+                    return false;
+                }
+            });
+            $('#selectAllDocs').prop('checked', allChecked);
+        }
+    });
+
+    // Hide red dot when notifications are checked
+    var notifBell = $('.fa-bell-o').parent();
+    var notifDot = $('.notif-bell-dot');
+    if (notifBell.length && notifDot.length) {
+        notifBell.click(function() {
+            notifDot.hide();
+        });
+    }
+
+    // Handle document modal opening
+    $('.open-doc-modal').click(function(e) {
+        e.preventDefault();
+        var link = $(this);
+        
+        // Get all data attributes
+        var data = {
+            origin: link.data('origin'),
+            title: link.data('title'),
+            type: link.data('type'),
+            deadline: link.data('deadline'),
+            status: link.data('status'),
+            remarks: link.data('remarks'),
+            fileUrl: link.data('file-url'),
+            fileName: link.data('file-name') || '',
+            documentId: link.closest('tr').data('document-id'),
+            workflowType: link.data('workflow-type')
+        };
+        
+        // Debug log
+        ;
+        
+        // Set modal title
+        $('#docDetailsModalLabel').text(data.title || '');
+        
+        // Handle origin display with proper line breaks
+        var originText = data.origin || 'N/A';
+        var originLines = originText.trim().split(/\n/).filter(line => line.trim());
+        $('#modal-origin').text(originLines[0] || 'N/A');
+        if (originLines.length > 1) {
+          var details = originLines.slice(1).map(line => line.trim()).filter(Boolean).join('\n');
+          $('#modal-origin-details').text(details).show();
+        } else {
+          $('#modal-origin-details').hide();
+        }
+        
+        // Set other modal fields
+        $('#modal-type').text(data.type || '');
+        $('#modal-deadline').text(data.deadline || '');
+        $('#modal-status').html(data.status ? `<span class='badge badge-warning'>${data.status}</span>` : '');
+        $('#modal-remarks').text(data.remarks || '');
+        
+        // Handle workflow type for upload restrictions
+        if (data.workflowType && typeof updateUploadRestrictions === 'function') {
+            updateUploadRestrictions(data.workflowType);
+        }
+        
+        // Handle file link and preview
+        var fileLink = $('#modal-file-link');
+        var preview = $('#modal-file-preview');
+        var absoluteUrl = data.fileUrl && data.fileUrl !== '#' ? 
+            (data.fileUrl.startsWith('http') ? data.fileUrl : window.location.origin + data.fileUrl) : null;
+        
+        if (absoluteUrl) {
+            fileLink.attr('href', absoluteUrl).show();
+            if ((data.fileName || data.fileUrl || '').toLowerCase().split('?')[0].endsWith('.pdf')) {
+                // Same-origin authenticated file route (iframe)
+                var iframeId = 'pdf-preview-' + Date.now();
+                
+                // Function to show fallback viewer
+                var showFallback = function() {
+                    preview.html(`
+                        <div style="text-align:center;padding:2rem;">
+                            <p style="color:#6c757d;margin-bottom:1rem;">Inline PDF preview unavailable in this browser.</p>
+                            <a href="${absoluteUrl}" target="_blank" class="btn btn-primary btn-sm mr-2">
+                                <i class="fa fa-external-link mr-1"></i>Open file
+                            </a>
+                            <a href="${absoluteUrl}${(absoluteUrl.indexOf('?')>=0?'&':'?')}download=1" class="btn btn-outline-secondary btn-sm">
+                                <i class="fa fa-download mr-1"></i>Download
+                            </a>
+                        </div>
+                    `);
+                };
+                
+                // Create iframe with proper error handling
+                var switchedToFallback = false;
+                
+                var $iframe = $('<iframe>', {
+                    id: iframeId,
+                    src: absoluteUrl + '#view=FitH',
+                    width: '100%',
+                    height: '100%',
+                    style: 'border:none;'
+                });
+                
+                // Listen for load event
+                $iframe.on('load', function() {
+                    ;
+                });
+                
+                // Listen for error event
+                $iframe.on('error', function() {
+                    if (!switchedToFallback) {
+                        ;
+                        switchedToFallback = true;
+                        showFallback();
+                    }
+                });
+                
+                preview.html($iframe);
+                
+                // Only check after timeout if we haven't received any load event
+                setTimeout(function() {
+                    var iframe = document.getElementById(iframeId);
+                    if (iframe && !switchedToFallback) {
+                        // Check if iframe is displaying by checking dimensions
+                        var rect = iframe.getBoundingClientRect();
+                        var hasValidSize = rect.width > 0 && rect.height > 0;
+                        
+                        if (!hasValidSize) {
+                            ;
+                            switchedToFallback = true;
+                            showFallback();
+                        } else {
+                            ;
+                        }
+                    }
+                }, 5000); // Increased to 5 seconds for slower connections
+            } else if (/\.(jpg|jpeg|png|gif|bmp|webp)$/i.test((data.fileName || data.fileUrl || '').split('?')[0])) {
+                preview.html(`<img src="${absoluteUrl}" alt="Document Image" style="max-width:100%;max-height:100%;object-fit:contain;">`);
+            } else {
+                preview.html(`<a href="${absoluteUrl}" target="_blank" class="btn btn-primary">Download File</a>`);
+            }
+        } else {
+            fileLink.hide();
+            preview.html('<span style="color:#888;">No preview available.</span>');
+        }
+        
+        // Load actions dynamically
+        if (data.documentId) {
+            $.get(`/document/${data.documentId}/actions/`)
+                .done(function(data) {
+                    var timeline = $('#modal-actions-timeline');
+                    timeline.empty();
+                    if (data.actions && data.actions.length > 0) {
+                        data.actions.forEach(function(action) {
+                            var iconClass = 'fa fa-info-circle';
+                            var actionClass = 'doc-modal-timeline-item';
+                            
+                            // Add icons and styling based on action type
+                            if (action.type === 'creation') {
+                                iconClass = 'fa fa-plus-circle text-success';
+                            } else if (action.type === 'action') {
+                                iconClass = 'fa fa-edit text-primary';
+                            } else if (action.type === 'recipient_remarks') {
+                                iconClass = 'fa fa-comment text-info';
+                            }
+                            
+                            var actionHtml = `
+                                <div class="${actionClass}">
+                                    <div class="doc-modal-timeline-label">
+                                        <i class="${iconClass} mr-2"></i>${action.action}
+                                    </div>
+                                    <div class="doc-modal-timeline-meta">By: ${action.performed_by} - ${new Date(action.timestamp).toLocaleString()}</div>
+                                </div>
+                            `;
+                            timeline.append(actionHtml);
+                        });
+                    } else {
+                        timeline.html('<span style="color:#888;">No actions recorded yet.</span>');
+                    }
+                });
+        }
+
+        // Set document ID for actions form
+        $('#modalDocumentId').val(data.documentId);
+        window.currentDocId = data.documentId;
+        
+        // Update upload restrictions based on workflow type
+        if (typeof window.updateUploadRestrictions === 'function') {
+            window.updateUploadRestrictions(data.workflowType);
+        }
+        
+        // Show the modal
+        $('#docDetailsModal').modal('show');
+    });
+
+    // Handle RECEIVE button click (table selection)
+    $('#receiveTableBtn').on('click', function() {
+        ;
+        var selectedDocs = [];
+        $('.doc-checkbox:checked').each(function() {
+            var tn = $(this).data('tracking-number');
+            if (!tn) {
+                var row = $(this).closest('tr');
+                tn = row.find('td:nth-child(2)').text().trim();
+            }
+            if (tn) selectedDocs.push(String(tn).trim());
+        });
+
+        ;
+
+        if (selectedDocs.length === 0) {
+            alert('Please select at least one document to receive.');
+            return;
+        }
+
+        submitReceiveDocuments(selectedDocs, {});
+    });
+
+    // Initialize Select2 for origin
+    $('#origin').select2({
+      placeholder: 'Search for document origin...',
+      width: '100%',
+      theme: 'default',
+      allowClear: false,
+      templateResult: formatUser,
+      templateSelection: formatSelection
+    });
+
+    // Function to format user display in dropdown
+    function formatUser(user) {
+      if (!user.id) return user.text;
+      var $user = $(user.element);
+      var department = $user.data('department');
+      var role = $user.data('role');
+      
+      var html = '<div class="d-flex flex-column p-1">';
+      html += '<span style="font-weight:600;color:#2d3748;">' + user.text.split('(')[0].trim() + '</span>';
+      if (department || role) {
+        html += '<span style="font-size:0.9em;color:#b0b8c1;">' + 
+                (department || 'No Department') + ' - ' + 
+                (role || 'No Role') + '</span>';
+      }
+      html += '</div>';
+      return $(html);
+    }
+
+    // Function to format selected user display
+    function formatSelection(user) {
+      if (!user.id) return user.text;
+      var $user = $(user.element);
+      var department = $user.data('department');
+      var role = $user.data('role');
+      
+      var text = user.text.split('(')[0].trim();
+      if (department || role) {
+        text += ' (' + 
+                (department || 'No Department') + ' - ' + 
+                (role || 'No Role') + ')';
+      }
+      return text;
+    }
+  });
+
+  // Filter functionality
+  $('#filterToggle').click(function() {
+      $('#filterPanel').slideToggle();
+  });
+
+  $('#priorityFilter, #statusFilter, #workflowFilter').change(function() {
+      filterDocuments();
+  });
+
+  $('#searchInput').on('input', function() {
+      filterDocuments();
+  });
+
+  $('#resetFilters').click(function() {
+      $('#priorityFilter, #statusFilter, #workflowFilter').val('');
+      $('#searchInput').val('');
+      $('tbody tr[data-document-id]').show();
+      $('#emptyFilterMessage').remove();
+      $('#filterPanel').slideUp();
+  });
+
+  function filterDocuments() {
+      const priority = $('#priorityFilter').val().toLowerCase();
+      const status = $('#statusFilter').val().toLowerCase();
+      const workflow = $('#workflowFilter').val().toLowerCase();
+      const search = $('#searchInput').val().toLowerCase().trim();
+
+      $('tbody tr[data-document-id]').each(function() {
+          const $row = $(this);
+          
+          // Get values from data attributes (more reliable)
+          const rowPriority = $row.data('priority') || '';
+          const rowStatus = $row.data('status') || '';
+          const rowWorkflow = $row.data('workflow') || '';
+          
+          // Get search text from title
+          const title = $row.find('.doc-name a').text().toLowerCase().trim();
+          const trackingNumber = $row.find('td:nth-child(2)').text().toLowerCase().trim();
+
+          // Priority matching - handle special case for OVERDUE
+          let priorityMatch = true;
+          if (priority) {
+              if (priority === 'overdue') {
+                  priorityMatch = rowPriority === 'overdue';
+              } else {
+                  priorityMatch = rowPriority === priority;
+              }
+          }
+
+          // Status matching - map display values to model values
+          let statusMatch = true;
+          if (status) {
+              // Map filter values to data attribute values
+              const statusMap = {
+                  'pending': 'pending',
+                  'in_progress': 'in_progress',
+                  'completed': 'completed',
+                  'closed': 'closed'
+              };
+              statusMatch = rowStatus === (statusMap[status] || status);
+          }
+
+          // Workflow matching
+          let workflowMatch = true;
+          if (workflow) {
+              workflowMatch = rowWorkflow === workflow;
+          }
+
+          // Search matching - search in both title and tracking number
+          let searchMatch = true;
+          if (search) {
+              searchMatch = title.includes(search) || trackingNumber.includes(search);
+          }
+
+          // Show/hide row based on all filters
+          if (priorityMatch && statusMatch && workflowMatch && searchMatch) {
+              $row.show();
+          } else {
+              $row.hide();
+          }
+      });
+
+      // Show/hide empty state
+      const visibleRows = $('tbody tr[data-document-id]:visible').length;
+      $('#emptyFilterMessage').remove(); // Always remove existing message first
+      
+      if (visibleRows === 0) {
+          $('tbody').append(`
+              <tr id="emptyFilterMessage">
+                  <td colspan="9" class="text-center text-muted py-4">No documents match your filters</td>
+              </tr>
+          `);
+      }
+  }
+</script>
+
+{% include 'document_modal.html' %}
+{% endblock %}

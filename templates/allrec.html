@@ -1,0 +1,538 @@
+{% extends 'base.html' %}
+{% load static %}
+
+{% block title %}DART - All Records{% endblock %}
+
+{% block extra_css %}{% endblock %}
+
+{% block content %}
+
+  <!--Start Dashboard Content-->
+
+	<div class="row">
+	 <div class="col-12 col-lg-12">
+	   <div class="card">
+	     <div class="card-header">
+	       <div class="d-flex justify-content-between align-items-center flex-wrap">
+	         <h6 class="text-dark mb-0">All Records</h6>
+	         <div class="card-header-actions d-flex align-items-center">
+	           <button type="button" id="filterToggle" class="btn btn-outline-secondary btn-sm">
+	             <i class="fa fa-filter mr-1"></i> Filters
+	           </button>
+	         </div>
+	       </div>
+	       <div id="filterPanel" class="filter-panel mt-3" style="display: none;">
+	      <form class="row" method="GET" id="searchForm">
+	        <div class="col-6 col-md-3 mb-2">
+	          <label for="trackingNo" class="form-label">Tracking No</label>
+	          <input type="text" class="form-control" id="trackingNo" name="tracking_number" placeholder="Tracking No." value="{{ request.GET.tracking_number|default:'' }}">
+	        </div>
+	        <div class="col-6 col-md-3 mb-2">
+	          <label for="docTitle" class="form-label">Document Title</label>
+	          <input type="text" class="form-control" id="docTitle" name="title" placeholder="Search by keywords" value="{{ request.GET.title|default:'' }}">
+	        </div>
+	        <div class="col-6 col-md-3 mb-2">
+	          <label for="origin" class="form-label">Origin</label>
+	          <select class="form-control" id="origin" name="origin_user">
+	            <option value="">All</option>
+	            {% for user in users %}
+	              <option value="{{ user.id }}" {% if request.GET.origin_user == user.id|stringformat:"s" %}selected{% endif %}>
+	                {{ user.get_full_name|default:user.username }}
+	                {% if user.profile %}({{ user.profile.department }} - {{ user.profile.role }}){% endif %}
+	              </option>
+	            {% endfor %}
+	          </select>
+	        </div>
+	        <div class="col-6 col-md-3 mb-2">
+	          <label for="docType" class="form-label">Document Type</label>
+	          <select class="form-control" id="docType" name="document_type">
+	            <option value="">All</option>
+	            {% for value, label in document_types %}
+	              <option value="{{ value }}" {% if selected_document_type == value %}selected{% endif %}>{{ label }}</option>
+	            {% endfor %}
+	          </select>
+	        </div>
+	        <div class="col-6 col-md-3 mb-2">
+	          <label for="status" class="form-label">Status</label>
+	          <select class="form-control" id="status" name="status">
+	            <option value="">All</option>
+	            <option value="PENDING" {% if request.GET.status == "PENDING" %}selected{% endif %}>Pending</option>
+	            <option value="IN_PROGRESS" {% if request.GET.status == "IN_PROGRESS" %}selected{% endif %}>In Progress</option>
+	            <option value="CLOSED" {% if request.GET.status == "CLOSED" %}selected{% endif %}>Closed</option>
+	          </select>
+	        </div>
+	        <div class="col-6 col-md-3 mb-2">
+	          <label for="fromDate" class="form-label">From</label>
+	          <input type="date" class="form-control" id="fromDate" name="created_after" value="{{ request.GET.created_after|default:'' }}">
+	        </div>
+	        <div class="col-6 col-md-3 mb-2">
+	          <label for="toDate" class="form-label">To</label>
+	          <input type="date" class="form-control" id="toDate" name="created_before" value="{{ request.GET.created_before|default:'' }}">
+	        </div>
+	        <div class="col-6 col-md-3 mb-2">
+	          <label for="category" class="form-label">Category</label>
+	          <select class="form-control" id="category" name="is_incoming">
+	            <option value="">All</option>
+	            <option value="True" {% if request.GET.is_incoming == "True" %}selected{% endif %}>Incoming</option>
+	            <option value="False" {% if request.GET.is_incoming == "False" %}selected{% endif %}>Outgoing</option>
+	          </select>
+	        </div>
+	      </form>
+	        {% include 'partials/filter_reset.html' %}
+	       </div>
+	     </div>
+	     <div class="card-body p-0">
+	       <div class="table-responsive">
+                 <table class="table align-items-center table-flush table-borderless">
+                  <thead>
+                   <tr>
+                     <th>Tracking No.</th>
+                     <th>Document Name</th>
+                     <th>Forwarded By</th>
+                     <th>Created Date</th>
+                     <th>Deadline</th>
+                     <th>Priority</th>
+                     <th>Workflow</th>
+                     <th>Status</th>
+                   </tr>
+                   </thead>
+                   <tbody>
+                     {% for document in documents %}
+                     <tr data-document-id="{{ document.id }}">
+                       <td class="tracking-no" title="{{ document.tracking_number }}">{{ document.tracking_number }}</td>
+                       <td class="doc-name">
+                         <a href="#" class="open-doc-modal"
+                            title="{{ document.title|escape }}"
+                            data-toggle="modal"
+                            data-target="#docDetailsModal"
+                            data-title="{{ document.title|escapejs }}"
+                            data-origin="{% if document.origin_user %}{{ document.origin_user.get_full_name }}{% if document.origin_user.profile %}
+{{ document.origin_user.profile.department }}
+{{ document.origin_user.profile.role }}{% endif %}{% else %}{{ document.origin|default:'N/A' }}{% endif %}"
+                            data-type="{{ document.get_document_type_display|escapejs }}"
+                            data-deadline="{{ document.deadline|date:'M d, Y, h:i A'|default:'No deadline'|escapejs }}"
+                            data-status="{{ document.get_status_display|escapejs }}"
+                            data-remarks="{{ document.remarks|default:'N/A'|escapejs }}"
+                            data-file-url="{% if document.file %}{% url 'serve_document_file' document.id %}{% else %}#{% endif %}"
+                     data-file-name="{{ document.file_name|default:''|escape }}"
+                            data-document-id="{{ document.id }}"
+                            data-workflow-type="{{ document.workflow_type }}">
+                           {{ document.title }}
+                         </a>
+                       </td>
+                       <td>
+                         {% if document.forwarded_by %}
+                           <div class="recipient-details">
+                             <span class="recipient-name">{{ document.forwarded_by.get_full_name }}</span>
+                             {% if document.forwarded_by.profile.department or document.forwarded_by.profile.role %}
+                               <span class="recipient-info">
+                                 {% if document.forwarded_by.profile.department %}{{ document.forwarded_by.profile.department }}{% endif %}{% if document.forwarded_by.profile.department and document.forwarded_by.profile.role %} · {% endif %}{% if document.forwarded_by.profile.role %}{{ document.forwarded_by.profile.role }}{% endif %}
+                               </span>
+                             {% endif %}
+                           </div>
+                         {% else %}
+                           <span class="text-muted">N/A</span>
+                         {% endif %}
+                       </td>
+                       <td class="date-cell">{{ document.created_at|date:"M d, Y" }}<br>{{ document.created_at|date:"h:i A" }}</td>
+                       <td class="date-cell">
+                         {% if document.deadline %}
+                           {{ document.deadline|date:"M d, Y" }}<br>{{ document.deadline|date:"h:i A" }}
+                         {% else %}
+                           <span class="text-muted">No deadline</span>
+                         {% endif %}
+                       </td>
+                  <td>
+                      {% with priority_info=document.get_priority_info %}
+                        {% if priority_info.current == 'OVERDUE' %}
+                          <span class="badge badge-overdue priority-badge critical">
+                            {{ priority_info.current }}
+                            <div class="priority-tooltip">
+                              OVERDUE by {{ priority_info.days_until_deadline }} day{{ priority_info.days_until_deadline|pluralize }}<br>
+                              Original priority: {{ priority_info.original }}
+                            </div>
+                          </span>
+                        {% elif priority_info.current == 'HIGH' %}
+                             <span class="badge badge-danger priority-badge 
+                                          {% if priority_info.is_adjusted %}adjusted{% endif %}
+                                          {% if priority_info.urgency_level == 'critical' %}critical{% endif %}">
+                               {{ priority_info.current }}
+                               <div class="priority-tooltip">
+                                 {% if priority_info.is_adjusted %}
+                                   Auto-adjusted from {{ priority_info.original }}<br>
+                                 {% endif %}
+                                 Deadline: {{ priority_info.deadline_status.status|title }}
+                                 {% if priority_info.days_until_deadline %}
+                                   ({{ priority_info.days_until_deadline }} days)
+                                 {% endif %}
+                               </div>
+                             </span>
+                           {% elif priority_info.current == 'MEDIUM' %}
+                             <span class="badge badge-warning priority-badge 
+                                          {% if priority_info.is_adjusted %}adjusted{% endif %}
+                                          {% if priority_info.urgency_level == 'high' %}critical{% endif %}">
+                               {{ priority_info.current }}
+                               <div class="priority-tooltip">
+                                 {% if priority_info.is_adjusted %}
+                                   Auto-adjusted from {{ priority_info.original }}<br>
+                                 {% endif %}
+                                 Deadline: {{ priority_info.deadline_status.status|title }}
+                                 {% if priority_info.days_until_deadline %}
+                                   ({{ priority_info.days_until_deadline }} days)
+                                 {% endif %}
+                               </div>
+                             </span>
+                           {% elif priority_info.current == 'LOW' %}
+                             <span class="badge badge-success priority-badge {% if priority_info.is_adjusted %}adjusted{% endif %}">
+                               {{ priority_info.current }}
+                               <div class="priority-tooltip">
+                                 {% if priority_info.is_adjusted %}
+                                   Auto-adjusted from {{ priority_info.original }}<br>
+                                 {% endif %}
+                                 Deadline: {{ priority_info.deadline_status.status|title }}
+                                 {% if priority_info.days_until_deadline %}
+                                   ({{ priority_info.days_until_deadline }} days)
+                                 {% endif %}
+                               </div>
+                             </span>
+                         {% else %}
+                             <span class="badge badge-secondary priority-badge {% if priority_info.is_adjusted %}adjusted{% endif %}">
+                               {{ priority_info.current }}
+                               <div class="priority-tooltip">
+                                 {% if priority_info.is_adjusted %}
+                                   Auto-adjusted from {{ priority_info.original }}<br>
+                         {% endif %}
+                                 No deadline set
+                               </div>
+                             </span>
+                           {% endif %}
+                         {% endwith %}
+                       </td>
+                       <td>
+                         {% if document.workflow_type == 'SEQUENTIAL' %}
+                           <span class="badge badge-info workflow-badge">Sequential</span>
+                           {% if document.current_recipient %}
+                             <div class="workflow-info">
+                               Current: {{ document.current_recipient.get_full_name }}
+                               {% if document.next_recipient %}
+                                 <br>Next: {{ document.next_recipient.get_full_name }}
+                               {% endif %}
+                             </div>
+                           {% endif %}
+                         {% elif document.workflow_type == 'COLLABORATIVE' %}
+                           <span class="badge badge-warning workflow-badge">Collaborative</span>
+                         {% else %}
+                           <span class="badge badge-primary workflow-badge">Parallel</span>
+                           {% if document.active_recipients %}
+                             <div class="workflow-info">
+                               Active: {{ document.active_recipients|length }} recipient(s)
+                             </div>
+                           {% endif %}
+                         {% endif %}
+                       </td>
+                       <td>
+                         {% if document.status == 'PENDING' %}
+                           <span class="badge badge-warning status-badge">{{ document.get_status_display }}</span>
+                         {% elif document.status == 'IN_PROGRESS' %}
+                           <span class="badge badge-info status-badge">{{ document.get_status_display }}</span>
+                         {% elif document.status == 'COMPLETED' %}
+                           <span class="badge badge-success status-badge">{{ document.get_status_display }}</span>
+                         {% elif document.status == 'CLOSED' %}
+                           <span class="badge badge-secondary status-badge">{{ document.get_status_display }}</span>
+                         {% else %}
+                           <span class="badge badge-light status-badge">{{ document.get_status_display }}</span>
+                         {% endif %}
+                       </td>
+                     </tr>
+                     {% empty %}
+                                                 <tr>
+                <td colspan="8" class="text-center text-muted py-4">No documents found.</td>
+              </tr>
+                     {% endfor %}
+                   </tbody>
+                 </table>
+	       </div>
+	     </div>
+	   </div>
+	 </div>
+	</div><!--End Row-->
+
+      <!--End Dashboard Content-->
+    
+<!--Start Back To Top Button-->
+<a href="javascript:void(0)" class="back-to-top"><i class="fa fa-angle-double-up"></i></a>
+<!--End Back To Top Button-->
+	
+	<!--Start footer-->
+
+	<!--End footer-->
+
+  <!-- Additional scripts specific to allrec -->
+  <!-- jquery.loading-indicator.js removed - file does not exist -->
+  <!-- Chart js -->
+  
+  <script src="{% static 'plugins/Chart.js/Chart.min.js' %}"></script>
+ 
+  <!-- Index js -->
+  <!-- index.js removed - file does not exist -->
+  <!-- Notification scripts -->
+
+  <!-- Document Details Modal -->
+  {% include 'document_modal.html' with allow_add_action="no" %}
+
+{% endblock %}
+
+{% block extra_js %}
+<script>
+// Ensure jQuery is loaded before using it
+if (typeof jQuery === 'undefined') {
+  console.error('jQuery is not loaded!');
+} else {
+  var $ = jQuery; // Use jQuery instead of $ to avoid conflicts
+  
+  $(document).ready(function() {
+    // Force dropdown initialization
+    $('[data-toggle="dropdown"]').dropdown();
+    
+    // Ensure Bootstrap dropdowns work
+    $(document).on('click', '[data-toggle="dropdown"]', function(e) {
+      e.preventDefault();
+      $(this).dropdown('toggle');
+    });
+    
+    // Handle document modal opening
+    $('.open-doc-modal').click(function(e) {
+        e.preventDefault();
+        var link = $(this);
+        
+        // Get all data attributes
+        var data = {
+            origin: link.data('origin'),
+            title: link.data('title'),
+            type: link.data('type'),
+            deadline: link.data('deadline'),
+            status: link.data('status'),
+            remarks: link.data('remarks'),
+            fileUrl: link.data('file-url'),
+            fileName: link.data('file-name') || '',
+            documentId: link.closest('tr').data('document-id'),
+            workflowType: link.data('workflow-type')
+        };
+        
+        // Set modal title
+        $('#docDetailsModalLabel').text(data.title || '');
+        
+        // Handle origin display with proper line breaks
+        var originText = data.origin || 'N/A';
+        var originLines = originText.trim().split(/\n/).filter(line => line.trim());
+        $('#modal-origin').text(originLines[0] || 'N/A');
+        if (originLines.length > 1) {
+          var details = originLines.slice(1).map(line => line.trim()).filter(Boolean).join('\n');
+          $('#modal-origin-details').text(details).show();
+        } else {
+          $('#modal-origin-details').hide();
+        }
+        
+        // Set other modal fields
+        $('#modal-type').text(data.type || '');
+        $('#modal-deadline').text(data.deadline || '');
+        $('#modal-status').html(data.status ? `<span class='badge badge-warning'>${data.status}</span>` : '');
+        $('#modal-remarks').text(data.remarks || '');
+        window.currentDocId = data.documentId || null;
+        $('#modalDocumentId').val(data.documentId || '');
+        
+        // Handle workflow type for upload restrictions
+        if (data.workflowType && typeof updateUploadRestrictions === 'function') {
+            updateUploadRestrictions(data.workflowType);
+        }
+        
+        // Handle file link and preview
+        var fileLink = $('#modal-file-link');
+        var preview = $('#modal-file-preview');
+        var absoluteUrl = data.fileUrl && data.fileUrl !== '#' ? 
+            (data.fileUrl.startsWith('http') ? data.fileUrl : window.location.origin + data.fileUrl) : null;
+        
+        if (absoluteUrl) {
+            fileLink.attr('href', absoluteUrl).show();
+            if ((data.fileName || data.fileUrl || '').toLowerCase().split('?')[0].endsWith('.pdf')) {
+                // Same-origin authenticated file route (iframe)
+                var iframeId = 'pdf-preview-' + Date.now();
+                
+                // Function to show fallback viewer
+                var showFallback = function() {
+                    preview.html(`
+                        <div style="text-align:center;padding:2rem;">
+                            <p style="color:#6c757d;margin-bottom:1rem;">Inline PDF preview unavailable in this browser.</p>
+                            <a href="${absoluteUrl}" target="_blank" class="btn btn-primary btn-sm mr-2">
+                                <i class="fa fa-external-link mr-1"></i>Open file
+                            </a>
+                            <a href="${absoluteUrl}${(absoluteUrl.indexOf('?')>=0?'&':'?')}download=1" class="btn btn-outline-secondary btn-sm">
+                                <i class="fa fa-download mr-1"></i>Download
+                            </a>
+                        </div>
+                    `);
+                };
+                
+                // Create iframe with proper error handling
+                var switchedToFallback = false;
+                
+                var $iframe = $('<iframe>', {
+                    id: iframeId,
+                    src: absoluteUrl + '#view=FitH',
+                    width: '100%',
+                    height: '100%',
+                    style: 'border:none;'
+                });
+                
+                // Listen for load event
+                $iframe.on('load', function() {
+                    ;
+                });
+                
+                // Listen for error event
+                $iframe.on('error', function() {
+                    if (!switchedToFallback) {
+                        ;
+                        switchedToFallback = true;
+                        showFallback();
+                    }
+                });
+                
+                preview.html($iframe);
+                
+                // Only check after timeout if we haven't received any load event
+                setTimeout(function() {
+                    var iframe = document.getElementById(iframeId);
+                    if (iframe && !switchedToFallback) {
+                        // Check if iframe is displaying by checking dimensions
+                        var rect = iframe.getBoundingClientRect();
+                        var hasValidSize = rect.width > 0 && rect.height > 0;
+                        
+                        if (!hasValidSize) {
+                            ;
+                            switchedToFallback = true;
+                            showFallback();
+                        } else {
+                            ;
+                        }
+                    }
+                }, 5000); // Increased to 5 seconds for slower connections
+            } else if (/\.(jpg|jpeg|png|gif|bmp|webp)$/i.test((data.fileName || data.fileUrl || '').split('?')[0])) {
+                preview.html(`<img src="${absoluteUrl}" alt="Document Image" style="max-width:100%;max-height:100%;object-fit:contain;">`);
+            } else {
+                preview.html(`<a href="${absoluteUrl}" target="_blank" class="btn btn-primary">Download File</a>`);
+            }
+        } else {
+            fileLink.hide();
+            preview.html('<span style="color:#888;">No preview available.</span>');
+        }
+        
+        // Load actions dynamically
+        if (data.documentId) {
+            $.get(`/document/${data.documentId}/actions/`)
+                .done(function(data) {
+                    var timeline = $('#modal-actions-timeline');
+                    timeline.empty();
+                    if (data.actions && data.actions.length > 0) {
+                        data.actions.forEach(function(action) {
+                            var iconClass = 'fa fa-info-circle';
+                            
+                            // Add icons and styling based on action type
+                            if (action.type === 'creation') {
+                                iconClass = 'fa fa-plus-circle text-success';
+                            } else if (action.type === 'action') {
+                                iconClass = 'fa fa-edit text-primary';
+                            } else if (action.type === 'recipient_remarks') {
+                                iconClass = 'fa fa-comment text-info';
+                            }
+                            
+                            var actionHtml = `
+                                <div class="doc-modal-timeline-item">
+                                    <div class="doc-modal-timeline-label">
+                                        <i class="${iconClass} mr-2"></i>${action.action}
+                                    </div>
+                                    <div class="doc-modal-timeline-meta">By: ${action.performed_by} - ${new Date(action.timestamp).toLocaleString()}</div>
+                                </div>
+                            `;
+                            timeline.append(actionHtml);
+                        });
+                    } else {
+                        timeline.html('<span style="color:#888;">No actions recorded yet.</span>');
+                    }
+                });
+        }
+
+        // Show the modal
+        $('#docDetailsModal').modal('show');
+    });
+    
+    // Reset filters — clear query params like other list pages
+    $('#resetFilters').click(function(e) {
+      e.preventDefault();
+      window.location.href = window.location.pathname;
+    });
+    
+    // Date range validation
+    $('#fromDate, #toDate').change(function() {
+      var fromDate = $('#fromDate').val();
+      var toDate = $('#toDate').val();
+      
+      if (fromDate && toDate && fromDate > toDate) {
+        alert('From date cannot be later than To date');
+        $(this).val('');
+        return;
+      }
+      $('#searchForm').submit();
+    });
+
+    // Apply filters when selects change (no separate Search button)
+    $('#searchForm select').on('change', function() {
+      $('#searchForm').submit();
+    });
+
+    // Text filters: apply on Enter or when leaving the field
+    $('#searchForm input[type="text"]').on('keydown', function(e) {
+      if (e.keyCode === 13) {
+        e.preventDefault();
+        $('#searchForm').submit();
+      }
+    }).on('change', function() {
+      $('#searchForm').submit();
+    });
+    
+    // Ensure all dropdowns have consistent styling
+    $('.form-control').addClass('enhanced-form-control');
+    
+    // Check if we're on a filtered results page by examining the URL
+    var urlParams = new URLSearchParams(window.location.search);
+    if (urlParams.toString()) {
+      // Show filter panel if filters are active
+      $('#filterPanel').show();
+    }
+    
+    // Add loading indicator when form is submitted
+    $('#searchForm').submit(function() {
+      ;
+      
+      // Show loading overlay
+      $('body').append('<div id="search-loading" style="position:fixed;top:0;left:0;right:0;bottom:0;background:rgba(0,0,0,0.5);z-index:9999;display:flex;align-items:center;justify-content:center;"><div style="background:#1a1f2c;padding:20px;border-radius:8px;box-shadow:0 0 20px rgba(0,0,0,0.3);"><i class="fa fa-spinner fa-spin" style="font-size:2rem;margin-right:10px;"></i> <span style="font-size:1.2rem;color:#fff;">Searching documents...</span></div></div>');
+    });
+
+    // Filter toggle functionality
+    $('#filterToggle').click(function() {
+        $('#filterPanel').slideToggle();
+    });
+    
+    // Ensure form submission works correctly
+    $('#searchForm').on('submit', function(e) {
+      // Remove empty fields from submission to keep URL clean
+      $(this).find('input, select').each(function() {
+        if ($(this).val() === '' || $(this).val() === null) {
+          $(this).prop('disabled', true);
+        }
+      });
+    });
+  }); // End $(document).ready
+  } // End jQuery check
+</script>
+{% endblock %}

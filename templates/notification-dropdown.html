@@ -1,0 +1,263 @@
+{% load static %}
+
+<li class="nav-item dropdown dropdown-lg">
+  <a class="nav-link dropdown-toggle dropdown-toggle-nocaret waves-effect notification-bell"
+     data-toggle="dropdown"
+     data-display="static"
+     href="javascript:void(0);"
+     role="button"
+     aria-haspopup="true"
+     aria-expanded="false"
+     title="Notifications">
+    <i class="fa fa-bell-o"></i>
+    <span class="notif-bell-dot" id="notifDot" style="display: none;"></span>
+  </a>
+  <div class="dropdown-menu dropdown-menu-right p-0 notification-dropdown">
+    <div class="dropdown-header d-flex justify-content-between align-items-center">
+      <span><i class="zmdi zmdi-notifications mr-2"></i>Notifications</span>
+      <button class="btn btn-sm notif-mark-read-btn" id="markAllReadBtn" type="button">
+        <i class="zmdi zmdi-check-all mr-1"></i>Mark all read
+      </button>
+    </div>
+    <div id="notif-list">
+      <!-- Notifications will be loaded here dynamically -->
+      <div class="dropdown-item empty-notif">
+        <i class="zmdi zmdi-notifications-none"></i>
+        <h6>No new notifications</h6>
+        <p>You're all caught up!</p>
+      </div>
+    </div>
+    <div class="dropdown-footer">
+      <a href="{% url 'notif' %}">
+        <i class="zmdi zmdi-arrow-right mr-1"></i>View all notifications
+      </a>
+    </div>
+  </div>
+</li>
+
+<script>
+  // Store CSRF token for AJAX requests
+  window.csrfToken = "{{ csrf_token }}";
+  
+  // Mark that notification dropdown script is present to prevent conflicts
+  // This must be set immediately, before DOMContentLoaded
+  window.notificationDropdownInitialized = true;
+  
+  // Initialize notifications when DOM is loaded
+  document.addEventListener('DOMContentLoaded', function() {
+    // Function to get notification icon based on type
+    function getNotificationIcon(type) {
+      switch(type) {
+        case 'task': return 'zmdi-assignment text-primary';
+        case 'document': return 'zmdi-file-text text-info';
+        case 'reminder': return 'zmdi-time-restore text-danger';
+        default: return 'zmdi-notifications text-warning';
+      }
+    }
+    
+    // Function to format time ago
+    function formatTimeAgo(timestamp) {
+      const now = new Date();
+      const date = new Date(timestamp);
+      
+      // Handle timezone differences
+      const timezoneOffset = date.getTimezoneOffset() * 60000;
+      const localDate = new Date(date.getTime() - timezoneOffset);
+      
+      const diffMs = now - localDate;
+      const diffSec = Math.round(diffMs / 1000);
+      const diffMin = Math.round(diffSec / 60);
+      const diffHour = Math.round(diffMin / 60);
+      const diffDay = Math.round(diffHour / 24);
+      
+      // Format the time based on how recent it is
+      if (diffSec < 60) return 'Just now';
+      if (diffMin < 60) return `${diffMin} minute${diffMin > 1 ? 's' : ''} ago`;
+      if (diffHour < 24) return `${diffHour} hour${diffHour > 1 ? 's' : ''} ago`;
+      if (diffDay < 7) return `${diffDay} day${diffDay > 1 ? 's' : ''} ago`;
+
+      // For older dates, show the actual date and time
+      const options = {
+        year: 'numeric',
+        month: 'short',
+        day: 'numeric',
+        hour: '2-digit',
+        minute: '2-digit',
+        hour12: true
+      };
+      return localDate.toLocaleDateString(undefined, options);
+    }
+    
+    // Function to load notifications
+    function loadNotifications() {
+      fetch('/notifications/')
+        .then(response => response.json())
+        .then(data => {
+          const notifList = document.getElementById('notif-list');
+          const notifDot = document.getElementById('notifDot');
+          const sidebarNotifBadge = document.getElementById('sidebarNotifBadge');
+          let hasUnread = false;
+          let unreadCount = 0;
+          
+          if (notifList) {
+            notifList.innerHTML = '';
+            
+            if (data.notifications && data.notifications.length > 0) {
+              data.notifications.forEach(notif => {
+                if (!notif.is_read) {
+                  hasUnread = true;
+                  unreadCount++;
+                }
+                
+                // Ensure link is valid, default to notification page if not
+                const notifLink = notif.link && notif.link.trim() !== '' ? notif.link : '/notif/';
+                
+                // Get notification type label
+                const typeLabel = notif.type === 'task' ? 'Task' : 
+                                 notif.type === 'document' ? 'Document' : 
+                                 notif.type === 'reminder' ? 'Reminder' : 'Notification';
+                
+                const notifHtml = `
+                  <a href="${notifLink}" class="dropdown-item ${!notif.is_read ? 'unread-notif' : ''}" data-notif-id="${notif.id}">
+                    <div class="notification-content">
+                      <div class="notification-icon">
+                        <i class="zmdi ${getNotificationIcon(notif.type)}"></i>
+                      </div>
+                      <div class="notification-body">
+                        <div class="notification-type-badge">${typeLabel}</div>
+                        <div class="notification-title">${notif.title}</div>
+                        <div class="notification-message">${notif.message}</div>
+                        <div class="notification-time">${formatTimeAgo(notif.created_at)}</div>
+                      </div>
+                    </div>
+                  </a>
+                `;
+                notifList.innerHTML += notifHtml;
+              });
+            } else {
+              // Show a styled message when there are no notifications
+              notifList.innerHTML = `
+                <div class="dropdown-item empty-notif">
+                  <i class="zmdi zmdi-notifications-none"></i>
+                  <h6>No new notifications</h6>
+                  <p>You're all caught up!</p>
+                </div>
+              `;
+            }
+            
+            // Update notification indicators
+            if (notifDot) {
+              notifDot.style.display = hasUnread ? 'block' : 'none';
+            }
+            
+            // Update sidebar badge if it exists (but not if we're on the notifications page)
+            if (sidebarNotifBadge && !window.onNotificationsPage) {
+              if (unreadCount > 0) {
+                sidebarNotifBadge.textContent = unreadCount;
+                sidebarNotifBadge.style.display = 'inline-flex';
+              } else {
+                sidebarNotifBadge.style.display = 'none';
+              }
+            } else if (sidebarNotifBadge && window.onNotificationsPage) {
+              // Force hide on notifications page
+              sidebarNotifBadge.style.display = 'none';
+            }
+            
+            // Add click handlers to mark notifications as read
+            document.querySelectorAll('#notif-list .dropdown-item[data-notif-id]').forEach(item => {
+              item.addEventListener('click', function(e) {
+                const notifId = this.getAttribute('data-notif-id');
+                fetch(`/notifications/${notifId}/read/`, {
+                  method: 'POST',
+                  headers: {
+                    'X-CSRFToken': window.csrfToken,
+                    'Content-Type': 'application/json'
+                  }
+                });
+              });
+            });
+          }
+        })
+        .catch(error => console.error('Error loading notifications:', error));
+    }
+    
+    // Handle mark all as read button
+    const markAllReadBtn = document.getElementById('markAllReadBtn');
+    if (markAllReadBtn) {
+      markAllReadBtn.addEventListener('click', function(e) {
+        e.preventDefault();
+        e.stopPropagation();
+        
+        // Show loading state
+        const originalText = this.textContent;
+        this.innerHTML = '<i class="zmdi zmdi-spinner zmdi-hc-spin mr-1"></i> Processing...';
+        this.disabled = true;
+        
+        fetch('/notifications/mark-all-read/', {
+          method: 'POST',
+          headers: {
+            'X-CSRFToken': window.csrfToken,
+            'Content-Type': 'application/json'
+          },
+          credentials: 'same-origin'
+        })
+        .then(response => response.json())
+        .then(data => {
+          if (data.status === 'success') {
+            // Remove unread styling from all notifications
+            document.querySelectorAll('.unread-notif').forEach(element => {
+              element.classList.remove('unread-notif');
+            });
+            
+            // Hide notification dot
+            const notifDot = document.getElementById('notifDot');
+            if (notifDot) {
+              notifDot.style.display = 'none';
+            }
+            
+            // Hide sidebar badge if it exists
+            const sidebarNotifBadge = document.getElementById('sidebarNotifBadge');
+            if (sidebarNotifBadge) {
+              sidebarNotifBadge.style.display = 'none';
+            }
+            
+            // Refresh notifications
+            loadNotifications();
+            
+            // Show success feedback
+            const feedbackEl = document.createElement('div');
+            feedbackEl.className = 'alert alert-success';
+            feedbackEl.innerHTML = '<i class="zmdi zmdi-check mr-2"></i> All notifications marked as read';
+            feedbackEl.style.position = 'fixed';
+            feedbackEl.style.top = '20px';
+            feedbackEl.style.right = '20px';
+            feedbackEl.style.zIndex = '9999';
+            document.body.appendChild(feedbackEl);
+            
+            // Remove feedback after a delay
+            setTimeout(() => {
+              feedbackEl.style.opacity = '0';
+              setTimeout(() => document.body.removeChild(feedbackEl), 500);
+            }, 3000);
+          }
+          
+          // Reset button state
+          this.innerHTML = originalText;
+          this.disabled = false;
+        })
+        .catch(error => {
+          console.error('Error marking all notifications as read:', error);
+          // Reset button state
+          this.innerHTML = originalText;
+          this.disabled = false;
+        });
+      });
+    }
+    
+    // Load notifications when page loads
+    loadNotifications();
+    
+    // Set up periodic refresh
+    setInterval(loadNotifications, 30000); // Refresh every 30 seconds
+  });
+</script> 

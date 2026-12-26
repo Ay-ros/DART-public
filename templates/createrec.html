@@ -1,0 +1,1280 @@
+{% extends 'base.html' %}
+{% load static %}
+
+{% block title %}DART - Create Record{% endblock %}
+
+{% block extra_css %}
+<link href="https://cdn.jsdelivr.net/npm/select2@4.1.0-rc.0/dist/css/select2.min.css" rel="stylesheet" />
+
+{% endblock %}
+
+{% block content %}
+<div class="row">
+  <div class="col-12 col-lg-12">
+    <div class="card">
+      <div class="card-header">
+        <div class="d-flex justify-content-between align-items-center flex-wrap">
+          <h6 class="text-dark mb-0">My Created Records</h6>
+          <div class="card-header-actions d-flex align-items-center">
+            <button type="button" class="btn btn-primary btn-sm" data-toggle="modal" data-target="#createRecordModal">
+              <i class="zmdi zmdi-plus mr-1"></i> Create
+            </button>
+            <button type="button" class="btn btn-outline-danger btn-sm" id="deleteRecordsBtn">
+              <i class="zmdi zmdi-delete mr-1"></i> Delete
+            </button>
+            <button type="button" id="filterToggle" class="btn btn-outline-secondary btn-sm">
+              <i class="fa fa-filter mr-1"></i> Filters
+            </button>
+          </div>
+        </div>
+        <div id="filterPanel" class="filter-panel mt-3" style="display: none;">
+          <div class="row">
+            <div class="col-md-3">
+              <label for="priorityFilter" class="form-label text-dark">Priority</label>
+              <select class="form-control" id="priorityFilter">
+                <option value="">All Priorities</option>
+                <option value="OVERDUE">Overdue</option>
+                <option value="HIGH">High</option>
+                <option value="MEDIUM">Medium</option>
+                <option value="LOW">Low</option>
+              </select>
+            </div>
+            <div class="col-md-3">
+              <label for="statusFilter" class="form-label text-dark">Status</label>
+              <select class="form-control" id="statusFilter">
+                <option value="">All Statuses</option>
+                <option value="PENDING">Pending</option>
+                <option value="IN_PROGRESS">In Progress</option>
+                <option value="CLOSED">Closed</option>
+              </select>
+            </div>
+            <div class="col-md-3">
+              <label for="workflowFilter" class="form-label text-dark">Workflow</label>
+              <select class="form-control" id="workflowFilter">
+                <option value="">All Workflows</option>
+                <option value="SEQUENTIAL">Sequential</option>
+                <option value="COLLABORATIVE">Collaborative</option>
+                <option value="PARALLEL">Parallel</option>
+              </select>
+            </div>
+            <div class="col-md-3">
+              <label for="searchInput" class="form-label text-dark">Search</label>
+              <input type="text" class="form-control" id="searchInput" placeholder="Search title...">
+            </div>
+          </div>
+          {% include 'partials/filter_reset.html' %}
+        </div>
+      </div>
+      <div class="card-body p-0">
+      <div class="table-responsive">
+        <table class="table align-items-center table-flush table-borderless">
+          <thead>
+            <tr>
+              <th style="width:36px;"><input type="checkbox" id="selectAllDocs"></th>
+              <th>Tracking No.</th>
+              <th>Document Name</th>
+              <th>Type</th>
+              <th>Recipient</th>
+              <th>Created Date</th>
+              <th>Deadline</th>
+              <th>Priority</th>
+              <th>Workflow</th>
+              <th>Status</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for document in documents %}
+            {% with priority_info=document.get_priority_info %}
+            <tr data-document-id="{{ document.id }}" 
+                data-priority="{{ priority_info.current|lower }}" 
+                data-status="{{ document.status|lower }}" 
+                data-workflow="{{ document.workflow_type|lower }}">
+              <td><input type="checkbox" class="doc-checkbox" data-document-id="{{ document.id }}"></td>
+              <td class="tracking-no" title="{{ document.tracking_number }}">{{ document.tracking_number }}</td>
+              <td class="doc-name">
+                <a href="#" class="open-doc-modal"
+                   title="{{ document.title|escape }}"
+                   data-toggle="modal"
+                   data-target="#docDetailsModal"
+                   data-title="{{ document.title|escapejs }}"
+                   data-origin="{% if document.origin_user %}{{ document.origin_user.get_full_name }}{% if document.origin_user.profile %}
+{{ document.origin_user.profile.department }}
+{{ document.origin_user.profile.role }}{% endif %}{% else %}{{ document.origin|default:'N/A' }}{% endif %}"
+                   data-type="{{ document.get_document_type_display|escapejs }}"
+                   data-deadline="{{ document.deadline|date:'M d, Y, h:i A'|default:'No deadline'|escapejs }}"
+                   data-status="{{ document.get_status_display|escapejs }}"
+                   data-doc-status="{{ document.status }}"
+                   data-remarks="{{ document.remarks|default:'N/A'|escapejs }}"
+                   data-file-url="{% if document.file %}{% url 'serve_document_file' document.id %}{% else %}#{% endif %}"
+                     data-file-name="{{ document.file_name|default:''|escape }}"
+                   data-document-id="{{ document.id }}"
+                   data-workflow-type="{{ document.workflow_type }}">
+                  {{ document.title }}
+                </a>
+              </td>
+              <td>
+                {% if document.is_incoming %}
+                  <span class="badge badge-success">Incoming</span>
+                {% else %}
+                  <span class="badge badge-primary">Outgoing</span>
+                {% endif %}
+              </td>
+              <td>
+                {% if document.recipients.all %}
+                  {% for recipient in document.recipients.all %}
+                    <div class="recipient-details">
+                       <span class="recipient-name">{{ recipient.user.get_full_name|default:recipient.user.username }}</span>
+                       {% if recipient.user.profile %}
+                         <span class="recipient-info" title="{{ recipient.user.profile.department }} - {{ recipient.user.profile.role }}">
+                           {{ recipient.user.profile.department }} - {{ recipient.user.profile.role }}
+                         </span>
+                       {% endif %}
+                     </div>
+                     {% if not forloop.last %}
+                       <hr class="my-1">
+                     {% endif %}
+                  {% endfor %}
+                {% else %}
+                  <span class="text-muted">Not assigned</span>
+                {% endif %}
+              </td>
+              <td class="date-cell">{{ document.created_at|date:"M d, Y" }}<br>{{ document.created_at|date:"h:i A" }}</td>
+              <td class="date-cell">
+                 {% if document.deadline %}
+                   {{ document.deadline|date:"M d, Y" }}<br>{{ document.deadline|date:"h:i A" }}
+                 {% else %}
+                   <span class="text-muted">No deadline</span>
+                 {% endif %}
+               </td>
+                <td>
+                    {% if priority_info.current == 'OVERDUE' %}
+                      <span class="badge badge-overdue priority-badge critical">
+                        {{ priority_info.current }}
+                        <div class="priority-tooltip">
+                          OVERDUE by {{ priority_info.days_until_deadline }} day{{ priority_info.days_until_deadline|pluralize }}<br>
+                          Original priority: {{ priority_info.original }}
+                        </div>
+                      </span>
+                    {% elif priority_info.current == 'HIGH' %}
+                    <span class="badge badge-danger priority-badge 
+                                 {% if priority_info.is_adjusted %}adjusted{% endif %}
+                                 {% if priority_info.urgency_level == 'critical' %}critical{% endif %}">
+                      {{ priority_info.current }}
+                      <div class="priority-tooltip">
+                        {% if priority_info.is_adjusted %}
+                          Auto-adjusted from {{ priority_info.original }}<br>
+                        {% endif %}
+                        Deadline: {{ priority_info.deadline_status.status|title }}
+                        {% if priority_info.days_until_deadline %}
+                          ({{ priority_info.days_until_deadline }} days)
+                        {% endif %}
+                      </div>
+                    </span>
+                  {% elif priority_info.current == 'MEDIUM' %}
+                    <span class="badge badge-warning priority-badge 
+                                 {% if priority_info.is_adjusted %}adjusted{% endif %}
+                                 {% if priority_info.urgency_level == 'high' %}critical{% endif %}">
+                      {{ priority_info.current }}
+                      <div class="priority-tooltip">
+                        {% if priority_info.is_adjusted %}
+                          Auto-adjusted from {{ priority_info.original }}<br>
+                        {% endif %}
+                        Deadline: {{ priority_info.deadline_status.status|title }}
+                        {% if priority_info.days_until_deadline %}
+                          ({{ priority_info.days_until_deadline }} days)
+                        {% endif %}
+                      </div>
+                    </span>
+                  {% elif priority_info.current == 'LOW' %}
+                    <span class="badge badge-success priority-badge {% if priority_info.is_adjusted %}adjusted{% endif %}">
+                      {{ priority_info.current }}
+                      <div class="priority-tooltip">
+                        {% if priority_info.is_adjusted %}
+                          Auto-adjusted from {{ priority_info.original }}<br>
+                        {% endif %}
+                        Deadline: {{ priority_info.deadline_status.status|title }}
+                        {% if priority_info.days_until_deadline %}
+                          ({{ priority_info.days_until_deadline }} days)
+                        {% endif %}
+                      </div>
+                    </span>
+                  {% else %}
+                    <span class="badge badge-secondary priority-badge {% if priority_info.is_adjusted %}adjusted{% endif %}">
+                      {{ priority_info.current }}
+                      <div class="priority-tooltip">
+                        {% if priority_info.is_adjusted %}
+                          Auto-adjusted from {{ priority_info.original }}<br>
+                        {% endif %}
+                        No deadline set
+                      </div>
+                    </span>
+                  {% endif %}
+              </td>
+             <td>
+               {% if document.workflow_type == 'SEQUENTIAL' %}
+                 <span class="badge badge-info workflow-badge">Sequential</span>
+                 {% if document.current_recipient %}
+                   <div class="workflow-info">
+                     Current: {{ document.current_recipient.get_full_name }}
+                     {% if document.next_recipient %}
+                       <br>Next: {{ document.next_recipient.get_full_name }}
+                     {% endif %}
+                   </div>
+                 {% endif %}
+               {% elif document.workflow_type == 'COLLABORATIVE' %}
+                 <span class="badge badge-warning workflow-badge">Collaborative</span>
+               {% else %}
+                 <span class="badge badge-primary workflow-badge">Parallel</span>
+                 {% if document.active_recipients %}
+                   <div class="workflow-info">
+                     Active: {{ document.active_recipients|length }} recipient(s)
+                   </div>
+                 {% endif %}
+               {% endif %}
+             </td>
+              <td>
+                {% if document.status == 'PENDING' %}
+                  <span class="badge badge-warning status-badge">{{ document.get_status_display }}</span>
+                {% elif document.status == 'IN_PROGRESS' %}
+                  <span class="badge badge-info status-badge">{{ document.get_status_display }}</span>
+                {% elif document.status == 'COMPLETED' %}
+                  <span class="badge badge-success status-badge">{{ document.get_status_display }}</span>
+                {% elif document.status == 'CLOSED' %}
+                  <span class="badge badge-secondary status-badge">{{ document.get_status_display }}</span>
+                {% else %}
+                  <span class="badge badge-light status-badge">{{ document.get_status_display }}</span>
+                {% endif %}
+              </td>
+            </tr>
+            {% endwith %}
+            {% empty %}
+                                        <tr>
+                <td colspan="10" class="text-center text-muted py-4">No records created yet.</td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+      </div>
+    </div>
+  </div>
+</div><!--End Row-->
+
+<!-- Create Record Modal -->
+<div class="modal fade createrec-modal" id="createRecordModal" tabindex="-1" role="dialog" aria-labelledby="createRecordModalLabel" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable" role="document">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h5 class="modal-title" id="createRecordModalLabel">Create new record</h5>
+        <button type="button" class="close text-white" data-dismiss="modal" aria-label="Close">
+          <span aria-hidden="true">&times;</span>
+        </button>
+      </div>
+      <div class="modal-body">
+        <ul class="nav nav-pills createrec-tabs mb-3" role="tablist">
+          <li class="nav-item">
+            <a class="nav-link active" id="incoming-tab" data-toggle="tab" href="#incoming" role="tab" aria-controls="incoming" aria-selected="true">Incoming</a>
+          </li>
+          <li class="nav-item">
+            <a class="nav-link" id="outgoing-tab" data-toggle="tab" href="#outgoing" role="tab" aria-controls="outgoing" aria-selected="false">Outgoing</a>
+          </li>
+        </ul>
+        <div class="tab-content">
+          <div class="tab-pane fade show active" id="incoming" role="tabpanel" aria-labelledby="incoming-tab">
+            <form method="POST" enctype="multipart/form-data">
+              {% csrf_token %}
+              <input type="hidden" name="is_incoming" value="true">
+              <div class="form-group">
+                <label for="dateReceived">Date and time received</label>
+                <input type="datetime-local" class="form-control" id="dateReceived" name="created_at" required>
+                <small class="form-text">Official date and time of receiving via email/physical.</small>
+              </div>
+              <div class="form-group">
+                <label for="origin">Origin</label>
+                <select class="form-control" id="origin" name="origin_user" required>
+                  {% for user in all_users %}
+                    <option value="{{ user.id }}"
+                            data-department="{{ user.profile.department|default:'' }}"
+                            data-role="{{ user.profile.role|default:'' }}">
+                      {{ user.get_full_name|default:user.username }}
+                      {% if user.profile %}
+                      ({{ user.profile.department }} - {{ user.profile.role }})
+                      {% endif %}
+                    </option>
+                  {% endfor %}
+                </select>
+                <small class="form-text">Select the user who sent/created this document.</small>
+              </div>
+              <div class="form-group">
+                <label for="incomingWorkflowType">Workflow type</label>
+                <select class="form-control" id="incomingWorkflowType" name="workflow_type" required>
+                  <option value="PARALLEL">Parallel approval (multiple recipients)</option>
+                  <option value="SEQUENTIAL">Sequential approval (chain)</option>
+                  <option value="COLLABORATIVE">Collaborative review (creator closes)</option>
+                </select>
+              </div>
+              <div class="form-group">
+                <label for="docType">Document type</label>
+                {{ form.document_type }}
+              </div>
+              <div class="form-group" id="incomingCustomDocTypeGroup" style="display: none;">
+                <label for="incoming_custom_document_type">Custom document type</label>
+                <input type="text" class="form-control" id="incoming_custom_document_type" name="custom_document_type" placeholder="Enter custom document type" maxlength="100">
+              </div>
+              <div class="form-group">
+                <label for="priority">Priority</label>
+                {{ form.priority }}
+              </div>
+              <div class="form-group">
+                <label for="deadline">Deadline</label>
+                {{ form.deadline }}
+                <small class="form-text">Optional. Set if the document has a deadline.</small>
+              </div>
+              <div class="form-group">
+                <label for="title">Title</label>
+                {{ form.title }}
+              </div>
+              <div class="form-group">
+                <label for="remarks">Remarks (optional)</label>
+                {{ form.remarks }}
+              </div>
+              <div class="form-group createrec-option-box">
+                <div class="custom-control custom-checkbox mb-2">
+                  <input type="checkbox" class="custom-control-input" id="incoming_embed_qr" name="embed_qr" value="1">
+                  <label class="custom-control-label" for="incoming_embed_qr">Add verification QR to PDF</label>
+                </div>
+                <small class="form-text text-muted d-block mb-2">Applies only when the attachment is a PDF.</small>
+                <label for="incoming_qr_placement">QR position on each page</label>
+                <select class="form-control" id="incoming_qr_placement" name="qr_placement">
+                  {% for val, label in qr_placement_choices %}
+                  <option value="{{ val }}"{% if val == 'TOP_RIGHT' %} selected{% endif %}>{{ label }}</option>
+                  {% endfor %}
+                </select>
+              </div>
+              <div class="form-group mb-0">
+                <label for="id_file">Scanned file</label>
+                <div class="custom-file">
+                  {{ form.file }}
+                  <label class="custom-file-label" for="id_file">Choose file</label>
+                </div>
+                <div class="file-types">File types: docs, pdf, images</div>
+              </div>
+              <div class="createrec-actions">
+                <button type="button" class="btn btn-outline-secondary btn-sm" data-dismiss="modal">Cancel</button>
+                <button type="submit" class="btn btn-primary btn-sm">Create</button>
+              </div>
+            </form>
+          </div>
+          <div class="tab-pane fade" id="outgoing" role="tabpanel" aria-labelledby="outgoing-tab">
+            <form method="POST" enctype="multipart/form-data">
+              {% csrf_token %}
+              <input type="hidden" name="is_incoming" value="false">
+              <div class="form-group">
+                <label for="recipients">Recipients</label>
+                <select class="form-control" id="recipients" name="recipient_ids" multiple required>
+                  {% for user in all_users %}
+                    <option value="{{ user.id }}"
+                            data-department="{{ user.profile.department|default:'' }}"
+                            data-role="{{ user.profile.role|default:'' }}">
+                      {{ user.get_full_name|default:user.username }}
+                      {% if user.profile %}
+                      ({{ user.profile.department }} - {{ user.profile.role }})
+                      {% endif %}
+                    </option>
+                  {% endfor %}
+                </select>
+                <small class="form-text text-muted">Search and select one or more recipients. Selected people appear as chips above.</small>
+                <div id="recipientOrderHint" class="workflow-type-info alert alert-info" style="display: none;">
+                  <strong>Sequential workflow:</strong> Drag the chips to set approval order (1st → 2nd → 3rd…).
+                </div>
+              </div>
+              <div class="form-group">
+                <label for="outgoingWorkflowType">Workflow type</label>
+                <select class="form-control" id="outgoingWorkflowType" name="workflow_type" required>
+                  <option value="PARALLEL">Parallel approval (multiple recipients)</option>
+                  <option value="SEQUENTIAL">Sequential approval (chain)</option>
+                  <option value="COLLABORATIVE">Collaborative review (creator closes)</option>
+                </select>
+              </div>
+              <div class="form-group">
+                <label for="docType">Document type</label>
+                {{ form.document_type }}
+              </div>
+              <div class="form-group" id="outgoingCustomDocTypeGroup" style="display: none;">
+                <label for="outgoing_custom_document_type">Custom document type</label>
+                <input type="text" class="form-control" id="outgoing_custom_document_type" name="custom_document_type" placeholder="Enter custom document type" maxlength="100">
+              </div>
+              <div class="form-group">
+                <label for="title">Title</label>
+                {{ form.title }}
+              </div>
+              <div class="form-group">
+                <label for="deadline">Deadline</label>
+                {{ form.deadline }}
+              </div>
+              <div class="form-group">
+                <label for="priority">Priority</label>
+                {{ form.priority }}
+              </div>
+              <div class="form-group">
+                <label for="remarks">Remarks (optional)</label>
+                {{ form.remarks }}
+              </div>
+              <div class="form-group createrec-option-box">
+                <div class="custom-control custom-checkbox mb-2">
+                  <input type="checkbox" class="custom-control-input" id="outgoing_embed_qr" name="embed_qr" value="1">
+                  <label class="custom-control-label" for="outgoing_embed_qr">Add verification QR to PDF</label>
+                </div>
+                <small class="form-text text-muted d-block mb-2">Applies only when the attachment is a PDF.</small>
+                <label for="outgoing_qr_placement">QR position on each page</label>
+                <select class="form-control" id="outgoing_qr_placement" name="qr_placement">
+                  {% for val, label in qr_placement_choices %}
+                  <option value="{{ val }}"{% if val == 'TOP_RIGHT' %} selected{% endif %}>{{ label }}</option>
+                  {% endfor %}
+                </select>
+              </div>
+              <div class="form-group mb-0">
+                <label for="id_file">Scanned file</label>
+                <div class="custom-file">
+                  {{ form.file }}
+                  <label class="custom-file-label" for="id_file">Choose file</label>
+                </div>
+                <div class="file-types">File types: docs, pdf, images</div>
+              </div>
+              <div class="createrec-actions">
+                <button type="button" class="btn btn-outline-secondary btn-sm" data-dismiss="modal">Cancel</button>
+                <button type="submit" class="btn btn-primary btn-sm">Create</button>
+              </div>
+            </form>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Document Details Modal -->
+{% include 'document_modal.html' with allow_creator_close="yes" %}
+{% endblock %}
+
+{% block extra_js %}
+<!-- Load Select2 after jQuery -->
+<script src="https://cdn.jsdelivr.net/npm/select2@4.1.0-rc.0/dist/js/select2.min.js"></script>
+<!-- Load jQuery UI for sortable functionality -->
+<script src="https://code.jquery.com/ui/1.13.2/jquery-ui.min.js"></script>
+<link rel="stylesheet" href="https://code.jquery.com/ui/1.13.2/themes/ui-lightness/jquery-ui.css">
+
+<!-- Include universal Select2 initialization -->
+{% include 'select2_fix.html' %}
+
+<script>
+// Wait for jQuery to be available before running scripts
+(function waitForJQuery() {
+  if (typeof jQuery === 'undefined') {
+    setTimeout(waitForJQuery, 50);
+    return;
+  }
+  
+  // jQuery is loaded, now run our scripts
+  var $ = jQuery;
+  
+  // Wait for DOM to be ready
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', initCreaterecFunctions);
+  } else {
+    // DOM is already ready
+    initCreaterecFunctions();
+  }
+  
+  function initCreaterecFunctions() {
+    // Select all/none checkboxes
+    var selectAll = document.getElementById('selectAllDocs');
+    var checkboxes = document.querySelectorAll('.doc-checkbox');
+    
+    if (selectAll) {
+      selectAll.addEventListener('change', function() {
+        checkboxes.forEach(function(checkbox) {
+          checkbox.checked = selectAll.checked;
+        });
+      });
+    }
+    
+    // Delete button functionality
+    var deleteBtn = document.getElementById('deleteRecordsBtn');
+    if (deleteBtn) {
+      deleteBtn.addEventListener('click', function() {
+        var selectedDocs = Array.from(checkboxes)
+          .filter(checkbox => checkbox.checked)
+          .map(checkbox => checkbox.getAttribute('data-document-id'));
+        
+        if (selectedDocs.length === 0) {
+          alert('Please select at least one document to delete.');
+          return;
+        }
+        
+        if (confirm('Are you sure you want to delete the selected document(s)? This action cannot be undone.')) {
+          // Get CSRF token
+          var csrfToken = null;
+          var csrfInput = document.querySelector('[name=csrfmiddlewaretoken]');
+          if (csrfInput) {
+            csrfToken = csrfInput.value;
+          } else {
+            // Try to get from cookie
+            var name = 'csrftoken';
+            var cookieValue = null;
+            if (document.cookie && document.cookie !== '') {
+              var cookies = document.cookie.split(';');
+              for (var i = 0; i < cookies.length; i++) {
+                var cookie = cookies[i].trim();
+                if (cookie.substring(0, name.length + 1) === (name + '=')) {
+                  cookieValue = decodeURIComponent(cookie.substring(name.length + 1));
+                  break;
+                }
+              }
+            }
+            csrfToken = cookieValue;
+          }
+          
+          if (!csrfToken) {
+            alert('Error: CSRF token not found. Please refresh the page and try again.');
+            return;
+          }
+          
+          // Create form data
+          var formData = new FormData();
+          selectedDocs.forEach(id => {
+            if (id) {  // Only append if id exists
+              formData.append('document_ids[]', id);
+            }
+          });
+          
+          // Send delete request
+          fetch('{% url "delete_documents" %}', {
+            method: 'POST',
+            body: formData,
+            headers: {
+              'X-CSRFToken': csrfToken
+            }
+          })
+          .then(response => response.json())
+          .then(data => {
+            if (data.status === 'success') {
+              // Remove deleted rows from the table
+              selectedDocs.forEach(id => {
+                if (id) {  // Only remove if id exists
+                  var row = document.querySelector(`tr[data-document-id="${id}"]`);
+                  if (row) {
+                    row.remove();
+                  }
+                }
+              });
+              // Show success message
+              alert(data.message);
+              // Reload the page to refresh the document list
+              window.location.reload();
+            } else {
+              alert('Error: ' + data.message);
+            }
+          })
+          .catch(error => {
+            console.error('Error:', error);
+            alert('An error occurred while deleting the documents.');
+          });
+        }
+      });
+    }
+    
+    // File input handling - handle both incoming and outgoing forms
+    var fileInputs = document.querySelectorAll('input[type="file"]');
+    fileInputs.forEach(function(input) {
+      input.addEventListener('change', function(e) {
+        var fileName = '';
+        if (this.files && this.files.length > 0) {
+          fileName = this.files[0].name;
+        } else {
+          fileName = 'Choose file';
+        }
+        
+        // Find the label - it's the next sibling or parent's next sibling
+        var label = null;
+        if (this.nextElementSibling && this.nextElementSibling.classList.contains('custom-file-label')) {
+          label = this.nextElementSibling;
+        } else if (this.parentElement) {
+          label = this.parentElement.querySelector('.custom-file-label');
+        }
+        
+        if (label) {
+          label.textContent = fileName;
+          // Add a class to show file is selected
+          label.classList.add('file-selected');
+        }
+      });
+    });
+    
+    // Show/hide custom document type field based on selection
+    function toggleCustomDocType(selectElement, customGroupId, customInputId) {
+      var customGroup = document.getElementById(customGroupId);
+      var customInput = document.getElementById(customInputId);
+      
+      if (selectElement && selectElement.value === 'OTHER') {
+        if (customGroup) customGroup.style.display = 'block';
+        if (customInput) customInput.required = true;
+      } else {
+        if (customGroup) customGroup.style.display = 'none';
+        if (customInput) {
+          customInput.required = false;
+          customInput.value = ''; // Clear the value
+        }
+      }
+    }
+    
+    // Handle incoming form document type
+    var incomingDocType = document.querySelector('#incoming form #id_document_type');
+    if (incomingDocType) {
+      incomingDocType.addEventListener('change', function() {
+        toggleCustomDocType(this, 'incomingCustomDocTypeGroup', 'incoming_custom_document_type');
+      });
+      // Check initial value
+      toggleCustomDocType(incomingDocType, 'incomingCustomDocTypeGroup', 'incoming_custom_document_type');
+    }
+    
+    // Handle outgoing form document type
+    var outgoingDocType = document.querySelector('#outgoing form #id_document_type');
+    if (outgoingDocType) {
+      outgoingDocType.addEventListener('change', function() {
+        toggleCustomDocType(this, 'outgoingCustomDocTypeGroup', 'outgoing_custom_document_type');
+      });
+      // Check initial value
+      toggleCustomDocType(outgoingDocType, 'outgoingCustomDocTypeGroup', 'outgoing_custom_document_type');
+    }
+  }
+})(); // End waitForJQuery
+</script>
+
+<script>
+// Wait for jQuery for document modal script
+(function waitForJQueryModal() {
+  if (typeof jQuery === 'undefined') {
+    setTimeout(waitForJQueryModal, 50);
+    return;
+  }
+  
+  var $ = jQuery;
+  
+  document.addEventListener('DOMContentLoaded', function() {
+    // Handle document modal opening
+    $('.open-doc-modal').click(function(e) {
+    e.preventDefault();
+    var link = $(this);
+    var data = {
+      title: link.data('title'),
+      origin: link.data('origin'),
+      type: link.data('type'),
+      deadline: link.data('deadline'),
+      status: link.data('status'),
+      docStatus: link.data('doc-status') || '',
+      remarks: link.data('remarks'),
+      fileUrl: link.data('file-url'),
+            fileName: link.data('file-name') || '',
+      documentId: link.data('document-id'),
+      workflowType: link.data('workflow-type')
+    };
+    
+    // Set modal title
+    $('#docDetailsModalLabel').text(data.title || '');
+    
+    // Handle origin display with proper line breaks
+    var originText = data.origin || 'N/A';
+    var originLines = originText.trim().split(/\n/).filter(line => line.trim());
+    
+    // Set the name in the main origin element
+    $('#modal-origin').text(originLines[0] || 'N/A');
+    
+    // Handle department and role in the details element
+    if (originLines.length > 1) {
+      var details = originLines.slice(1).map(line => line.trim()).filter(Boolean).join('\n');
+      $('#modal-origin-details').text(details).show();
+    } else {
+      $('#modal-origin-details').hide();
+    }
+    
+    $('#modal-type').text(data.type);
+    $('#modal-deadline').text(data.deadline);
+    $('#modal-status').html(`<span class='badge badge-warning'>${data.status}</span>`);
+    $('#modal-remarks').text(data.remarks);
+    
+    // Handle workflow type for upload restrictions
+    if (data.workflowType && typeof updateUploadRestrictions === 'function') {
+        updateUploadRestrictions(data.workflowType);
+    }
+    
+    // Handle file link and preview
+    var fileLink = $('#modal-file-link');
+    var absoluteUrl = data.fileUrl && data.fileUrl !== '#' ? 
+      (data.fileUrl.startsWith('http') ? data.fileUrl : window.location.origin + data.fileUrl) : 
+      '#';
+    fileLink.attr('href', absoluteUrl);
+    fileLink.toggle(data.fileUrl && data.fileUrl !== '#');
+    
+    // Preview logic
+    var preview = $('#modal-file-preview');
+    if (data.fileUrl && data.fileUrl !== '#') {
+      if ((data.fileName || data.fileUrl || '').toLowerCase().split('?')[0].endsWith('.pdf')) {
+        var downloadUrl = absoluteUrl + (absoluteUrl.indexOf('?') >= 0 ? '&' : '?') + 'download=1';
+        preview.html(`
+          <div style="width:100%;height:100%;display:flex;flex-direction:column;">
+            <div style="text-align:center;padding:0.8rem;background:#f7fafc;border-bottom:1px solid #e2e8f0;">
+              <p style="color:#4a5568;margin:0;font-size:0.9rem;">
+                <i class="fa fa-file-pdf-o mr-2"></i>PDF Document Preview
+              </p>
+            </div>
+            <iframe src="${absoluteUrl}#view=FitH"
+                    width="100%"
+                    height="100%"
+                    style="border:none;flex:1;min-height:500px;"
+                    title="PDF Document"></iframe>
+            <div style="text-align:center;padding:0.8rem;background:#f7fafc;border-top:1px solid #e2e8f0;">
+              <a href="${absoluteUrl}" target="_blank" class="btn btn-primary btn-sm">
+                <i class="fa fa-external-link mr-1"></i>Open in New Tab
+              </a>
+              <a href="${downloadUrl}" class="btn btn-secondary btn-sm ml-2">
+                <i class="fa fa-download mr-1"></i>Download PDF
+              </a>
+            </div>
+          </div>
+        `);
+      } else if (/\.(jpg|jpeg|png|gif|bmp|webp)$/i.test((data.fileName || data.fileUrl || '').split('?')[0])) {
+        preview.html(`<img src="${absoluteUrl}" alt="Document Preview" style="max-width:100%;max-height:100%;object-fit:contain;">`);
+      } else {
+        preview.html(`<div class="text-center"><a href="${absoluteUrl}" target="_blank" class="btn btn-primary">Download File</a></div>`);
+      }
+    } else {
+      preview.html('<div class="text-center text-muted">No preview available</div>');
+    }
+    
+    // Set document ID for form submission and refresh functions
+    if (data.documentId) {
+      window.currentDocId = data.documentId;
+      $('#modalDocumentId').val(data.documentId);
+      var $creatorClose = $('#modalCreatorCloseBtn');
+      if ($creatorClose.length) {
+        var openStatus = (data.docStatus || '').toUpperCase();
+        if (openStatus && openStatus !== 'CLOSED') {
+          $creatorClose.removeClass('d-none');
+        } else {
+          $creatorClose.addClass('d-none');
+        }
+      }
+      
+      // Load actions dynamically
+      fetch(`/document/${data.documentId}/actions/`)
+        .then(response => response.json())
+        .then(data => {
+          const timeline = document.getElementById('modal-actions-timeline');
+          timeline.innerHTML = '';
+          if (data.actions && data.actions.length > 0) {
+            data.actions.forEach(action => {
+              let iconClass = 'fa fa-info-circle';
+              
+              // Add icons and styling based on action type
+              if (action.type === 'creation') {
+                iconClass = 'fa fa-plus-circle text-success';
+              } else if (action.type === 'action') {
+                iconClass = 'fa fa-edit text-primary';
+              } else if (action.type === 'recipient_remarks') {
+                iconClass = 'fa fa-comment text-info';
+              }
+              
+              const actionHtml = `
+                <div class="doc-modal-timeline-item">
+                  <div class="doc-modal-timeline-label">
+                    <i class="${iconClass} mr-2"></i>${action.action}
+                  </div>
+                  <div class="doc-modal-timeline-meta">By: ${action.performed_by} - ${new Date(action.timestamp).toLocaleString()}</div>
+                </div>
+              `;
+              timeline.innerHTML += actionHtml;
+            });
+          } else {
+            timeline.innerHTML = '<div class="text-muted">No actions recorded yet</div>';
+          }
+        })
+        .catch(error => {
+          console.error('Error loading actions:', error);
+          document.getElementById('modal-actions-timeline').innerHTML = 
+            '<div class="text-danger">Error loading actions. Please try again.</div>';
+        });
+    } else {
+      window.currentDocId = null;
+      $('#modalDocumentId').val('');
+      $('#modalCreatorCloseBtn').addClass('d-none');
+    }
+
+    // Show the modal
+    $('#docDetailsModal').modal('show');
+  });
+  }); // End DOMContentLoaded
+})(); // End waitForJQueryModal
+</script>
+
+<script>
+// Wait for jQuery for Select2 initialization
+(function waitForJQuerySelect2() {
+  if (typeof jQuery === 'undefined') {
+    setTimeout(waitForJQuerySelect2, 50);
+    return;
+  }
+  
+  var $ = jQuery;
+  
+  // Function to format user display in dropdown
+  function formatUser(user) {
+    if (!user.id) return user.text;
+    var $user = $(user.element);
+    var department = $user.data('department');
+    var role = $user.data('role');
+    
+    var html = '<div class="d-flex flex-column p-1">';
+    html += '<span style="font-weight:600;color:#2d3748;">' + user.text.split('(')[0].trim() + '</span>';
+    if (department || role) {
+      html += '<span style="font-size:0.9em;color:#b0b8c1;">' + 
+              (department || 'No Department') + ' - ' + 
+              (role || 'No Role') + '</span>';
+    }
+    html += '</div>';
+    return $(html);
+  }
+
+  // Function to format selected user display
+  function formatSelection(user) {
+    if (!user.id) return user.text;
+    var $user = $(user.element);
+    var department = $user.data('department');
+    var role = $user.data('role');
+    
+    var text = user.text.split('(')[0].trim();
+    if (department || role) {
+      text += ' (' + 
+              (department || 'No Department') + ' - ' + 
+              (role || 'No Role') + ')';
+    }
+    return text;
+  }
+
+  // Function to format selection with order for sequential workflow
+  function formatSelectionWithOrder(user, container) {
+    if (!user.id) return user.text;
+    var $user = $(user.element);
+    var text = $user.text().split('(')[0];
+    $(container).attr('data-option-id', user.id); // Store ID on the chip
+    return text;
+  }
+
+  // Function to initialize Select2 using universal init
+  function initializeSelect2() {
+    ;
+    
+    // Initialize recipients (multiple) with proper formatting
+    if ($('#recipients').length > 0) {
+      universalInitSelect2('#recipients', {
+        placeholder: 'Click to search and select recipients...',
+        allowClear: false,
+        templateResult: formatUser,
+        templateSelection: formatSelectionWithOrder
+      });
+      ;
+    } else {
+      console.warn('⚠ Recipients field not found');
+    }
+    
+    // Initialize origin (single) with proper search functionality
+    if ($('#origin').length > 0) {
+      universalInitSelect2('#origin', {
+        placeholder: 'Search for document origin...',
+        allowClear: false,
+        templateResult: formatUser,
+        templateSelection: formatSelection
+      });
+      ;
+    } else {
+      console.warn('⚠ Origin field not found');
+    }
+  }
+
+  $(document).ready(function() {
+    ;
+    
+    // Re-initialize when modal is shown (IMPORTANT: This is when elements become visible)
+    $('#createRecordModal').on('shown.bs.modal', function() {
+      ;
+      setTimeout(function() {
+        initializeSelect2();
+      }, 200);
+    });
+
+    // Re-initialize when switching between tabs
+    $('a[data-toggle="tab"]').on('shown.bs.tab', function(e) {
+      var targetTab = $(e.target).attr('href');
+      ;
+      
+      setTimeout(function() {
+        initializeSelect2();
+        
+        // If switching to outgoing tab and sequential workflow is selected
+        if (targetTab === '#outgoing' && $('#outgoingWorkflowType').val() === 'SEQUENTIAL') {
+          ;
+          $('#outgoingWorkflowType').trigger('change');
+        }
+      }, 150);
+    });
+    
+    // Clean up on modal hide
+    $('#createRecordModal').on('hidden.bs.modal', function() {
+      ;
+      if ($('#recipients').hasClass('select2-hidden-accessible')) {
+        $('#recipients').select2('destroy');
+      }
+      if ($('#origin').hasClass('select2-hidden-accessible')) {
+        $('#origin').select2('destroy');
+      }
+    });
+
+  // Function to update recipient order for sequential workflow
+  function updateRecipientOrder() {
+    // Remove existing hidden inputs
+    $('#outgoing form input[name="recipient_order[]"]').remove();
+    
+    // IMPORTANT: Get order from the DOM (visual order after drag), NOT from Select2 data
+    // Select2's internal data doesn't update when you drag chips, but the DOM does
+    var selectedOrder = [];
+    var $choices = $('#recipients').next('.select2-container').find('.select2-selection__choice');
+    
+    $choices.each(function() {
+      var $choice = $(this);
+      var optionId = null;
+      
+      // Method 1: Try to get ID from data-data attribute (Select2 stores it here)
+      var select2Data = $choice.data('data');
+      if (select2Data && select2Data.id) {
+        optionId = select2Data.id;
+      }
+      
+      // Method 2: Try to extract from title attribute
+      if (!optionId) {
+        var title = $choice.attr('title');
+        if (title) {
+          // Title format: "Remove <option text>"
+          // We need to match the text and find the corresponding option
+          var choiceText = title.replace('×', '').trim();
+          $('#recipients option').each(function() {
+            var optionText = $(this).text().trim();
+            if (choiceText.indexOf(optionText.split('(')[0].trim()) >= 0) {
+              optionId = $(this).val();
+              return false; // Break loop
+            }
+          });
+        }
+      }
+      
+      // Method 3: Match by visible text
+      if (!optionId) {
+        var choiceText = $choice.text().replace('×', '').trim();
+        // Remove order indicator if present
+        choiceText = choiceText.replace(/^\d+\.\s*/, '');
+        
+        $('#recipients option').each(function() {
+          var optionText = $(this).text().trim();
+          var optionName = optionText.split('(')[0].trim();
+          if (choiceText.indexOf(optionName) >= 0 || optionName.indexOf(choiceText) >= 0) {
+            optionId = $(this).val();
+            return false; // Break loop
+          }
+        });
+      }
+      
+      if (optionId) {
+        selectedOrder.push(optionId);
+        ;
+      } else {
+        console.error('Could not find option ID for chip:', $choice.text());
+      }
+    });
+    
+    ;
+    
+    // Create hidden inputs for each recipient ID in the correct order
+    selectedOrder.forEach(function(recipientId, index) {
+      $('<input>').attr({
+        type: 'hidden',
+        name: 'recipient_order[]',
+        value: recipientId
+      }).appendTo('#outgoing form');
+      ;
+    });
+  }
+
+  // Handle workflow type changes
+  $('#outgoingWorkflowType').change(function() {
+    var selectedWorkflow = $(this).val();
+    var isSequential = selectedWorkflow === 'SEQUENTIAL';
+    var isCollaborative = selectedWorkflow === 'COLLABORATIVE';
+    
+    $('#recipientOrderHint').toggle(isSequential);
+    
+    // Remove existing hidden inputs
+    $('#outgoing form input[name="recipient_order[]"]').remove();
+    
+    if (isSequential) {
+      // Enable sorting for sequential workflow
+      var $recipientContainer = $('#recipients').next('.select2-container').find('.select2-selection__rendered');
+      
+      // Add sortable class for visual indication
+      $recipientContainer.addClass('sortable-enabled');
+      
+      // Destroy existing sortable if it exists
+      if ($recipientContainer.data('ui-sortable')) {
+        $recipientContainer.sortable('destroy');
+      }
+      
+      // Initialize sortable with enhanced visual feedback
+      $recipientContainer.sortable({
+        containment: 'parent',
+        tolerance: 'pointer',
+        cursor: 'move',
+        opacity: 0.9,
+        helper: 'clone',
+        items: '.select2-selection__choice',
+        placeholder: 'ui-sortable-placeholder',
+        start: function(e, ui) {
+          ui.item.addClass('ui-sortable-helper');
+          ui.placeholder.height(ui.item.height());
+          ui.placeholder.width(ui.item.width());
+        },
+        stop: function(e, ui) {
+          ui.item.removeClass('ui-sortable-helper');
+        },
+        update: function() {
+          updateRecipientOrder();
+          // Show visual feedback that order was updated
+          var $recipientContainer = $('#recipients').next('.select2-container').find('.select2-selection__rendered');
+          $recipientContainer.find('.select2-selection__choice').each(function(index) {
+            var $choice = $(this);
+            
+            // Update the order indicator
+            $choice.find('.order-indicator').text((index + 1) + '.');
+            
+            $(this).css('animation', 'none');
+            setTimeout(() => {
+              $(this).css('animation', 'pulse 0.3s ease');
+            }, 10);
+          });
+          
+          ;
+        }
+      });
+
+      // Add numbering to chips to show order
+      setTimeout(function() {
+        updateRecipientOrder(); // Initialize the order
+        var $recipientContainer = $('#recipients').next('.select2-container').find('.select2-selection__rendered');
+        $recipientContainer.find('.select2-selection__choice').each(function(index) {
+          var $choice = $(this);
+          // Remove existing order indicator
+          $choice.find('.order-indicator').remove();
+          // Add order number at the beginning
+          $choice.prepend('<span class="order-indicator" style="font-weight: bold; margin-right: 4px; color: #666;">' + (index + 1) + '.</span>');
+        });
+        ;
+      }, 100);
+      
+      // Also update order when selection changes
+      $('#recipients').on('select2:select select2:unselect', function() {
+        setTimeout(function() {
+          updateRecipientOrder();
+          // Re-initialize sortable and add order numbers
+          var $recipientContainer = $('#recipients').next('.select2-container').find('.select2-selection__rendered');
+          $recipientContainer.addClass('sortable-enabled');
+          
+          if ($recipientContainer.data('ui-sortable')) {
+            $recipientContainer.sortable('destroy');
+          }
+          
+          $recipientContainer.sortable({
+            containment: 'parent',
+            tolerance: 'pointer',
+            cursor: 'move',
+            opacity: 0.9,
+            helper: 'clone',
+            items: '.select2-selection__choice',
+            placeholder: 'ui-sortable-placeholder',
+            start: function(e, ui) {
+              ui.item.addClass('ui-sortable-helper');
+            },
+            stop: function(e, ui) {
+              ui.item.removeClass('ui-sortable-helper');
+            },
+            update: function() {
+              updateRecipientOrder();
+              // Re-add order numbers after drag
+              $recipientContainer.find('.select2-selection__choice').each(function(index) {
+                $(this).find('.order-indicator').text((index + 1) + '.');
+              });
+            }
+          });
+          
+          // Add order numbers
+          $recipientContainer.find('.select2-selection__choice').each(function(index) {
+            var $choice = $(this);
+            $choice.find('.order-indicator').remove();
+            $choice.prepend('<span class="order-indicator" style="font-weight: bold; margin-right: 4px; color: #666;">' + (index + 1) + '.</span>');
+          });
+        }, 150);
+      });
+    } else {
+      // Disable sorting for parallel and collaborative workflow
+      var $recipientContainer = $('#recipients').next('.select2-container').find('.select2-selection__rendered');
+      $recipientContainer.removeClass('sortable-enabled');
+      
+      if ($recipientContainer.data('ui-sortable')) {
+        $recipientContainer.sortable('destroy');
+      }
+      
+      // Remove order indicators
+      $recipientContainer.find('.order-indicator').remove();
+    }
+    
+    // Show collaborative workflow hint if needed
+    if (isCollaborative) {
+      if (!$('#collaborativeHint').length) {
+        $('<div id="collaborativeHint" class="workflow-type-info" style="display: block; margin-top: 10px; padding: 10px; background: #fff3cd; border: 1px solid #ffc107; border-radius: 6px;">' +
+          '<i class="fas fa-users" style="color: #ff9800;"></i> ' +
+          '<strong style="color: #856404;">Collaborative Mode:</strong> All recipients can review the document simultaneously, but only you (the creator) can close it after all reviews.' +
+          '</div>').insertAfter('#recipientOrderHint');
+      } else {
+        $('#collaborativeHint').show();
+      }
+    } else {
+      $('#collaborativeHint').hide();
+    }
+  });
+
+  // Add CSS animation for pulse effect
+  $('<style>.select2-selection__choice { animation: none; } @keyframes pulse { 0% { transform: scale(1); } 50% { transform: scale(1.05); } 100% { transform: scale(1); } }</style>').appendTo('head');
+
+  // Ensure recipient order is captured on form submit
+  $('#outgoing form').on('submit', function(e) {
+    // Update recipient order one final time before submission
+    if ($('#outgoingWorkflowType').val() === 'SEQUENTIAL') {
+      updateRecipientOrder();
+      
+      // Log the final order for debugging
+      var orderInputs = $('#outgoing form input[name="recipient_order[]"]');
+      ;
+      ;
+      ;
+      orderInputs.each(function(index) {
+        ;
+      });
+      ;
+    }
+  });
+
+  // Filter functionality
+  $('#filterToggle').click(function() {
+      $('#filterPanel').slideToggle();
+  });
+
+  $('#priorityFilter, #statusFilter, #workflowFilter').change(function() {
+      filterDocuments();
+  });
+
+  $('#searchInput').on('input', function() {
+      filterDocuments();
+  });
+
+  $('#resetFilters').click(function() {
+      $('#priorityFilter, #statusFilter, #workflowFilter').val('');
+      $('#searchInput').val('');
+      $('tbody tr[data-document-id]').show();
+      $('#emptyFilterMessage').remove();
+      $('#filterPanel').slideUp();
+  });
+
+  function filterDocuments() {
+      const priority = $('#priorityFilter').val().toLowerCase();
+      const status = $('#statusFilter').val().toLowerCase();
+      const workflow = $('#workflowFilter').val().toLowerCase();
+      const search = $('#searchInput').val().toLowerCase().trim();
+
+      $('tbody tr[data-document-id]').each(function() {
+          const $row = $(this);
+          
+          // Get values from data attributes (more reliable)
+          const rowPriority = $row.data('priority') || '';
+          const rowStatus = $row.data('status') || '';
+          const rowWorkflow = $row.data('workflow') || '';
+          
+          // Get search text from title
+          const title = $row.find('.doc-name a').text().toLowerCase().trim();
+          const trackingNumber = $row.find('td:nth-child(2)').text().toLowerCase().trim();
+
+          // Priority matching - handle special case for OVERDUE
+          let priorityMatch = true;
+          if (priority) {
+              if (priority === 'overdue') {
+                  priorityMatch = rowPriority === 'overdue';
+              } else {
+                  priorityMatch = rowPriority === priority;
+              }
+          }
+
+          // Status matching - map display values to model values
+          let statusMatch = true;
+          if (status) {
+              // Map filter values to data attribute values
+              const statusMap = {
+                  'pending': 'pending',
+                  'in_progress': 'in_progress',
+                  'completed': 'completed',
+                  'closed': 'closed'
+              };
+              statusMatch = rowStatus === (statusMap[status] || status);
+          }
+
+          // Workflow matching
+          let workflowMatch = true;
+          if (workflow) {
+              workflowMatch = rowWorkflow === workflow;
+          }
+
+          // Search matching - search in both title and tracking number
+          let searchMatch = true;
+          if (search) {
+              searchMatch = title.includes(search) || trackingNumber.includes(search);
+          }
+
+          // Show/hide row based on all filters
+          if (priorityMatch && statusMatch && workflowMatch && searchMatch) {
+              $row.show();
+          } else {
+              $row.hide();
+          }
+      });
+
+      // Show/hide empty state
+      const visibleRows = $('tbody tr[data-document-id]:visible').length;
+      $('#emptyFilterMessage').remove(); // Always remove existing message first
+      
+      if (visibleRows === 0) {
+          $('tbody').append(`
+              <tr id="emptyFilterMessage">
+                  <td colspan="10" class="text-center text-muted py-4">No documents match your filters</td>
+              </tr>
+          `);
+      }
+  } // End filterDocuments function
+  
+  }); // End $(document).ready
+})(); // End waitForJQuerySelect2
+</script>
+{% endblock %}

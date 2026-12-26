@@ -1,0 +1,124 @@
+<!-- Common Select2 Styles for All Forms -->
+
+
+<script>
+// Universal Select2 Initialization Function
+function universalInitSelect2(selector, options = {}) {
+  if (typeof jQuery === 'undefined') {
+    console.error('❌ jQuery is not loaded!');
+    return;
+  }
+  
+  var $ = jQuery;
+  
+  if (typeof $.fn.select2 === 'undefined') {
+    console.error('❌ Select2 is not loaded!');
+    return;
+  }
+  
+  $(selector).each(function() {
+    var $select = $(this);
+    
+    if ($select.length === 0) {
+      console.warn('⚠ Select element not found:', selector);
+      return;
+    }
+    
+    // Check if element is actually visible/in DOM
+    if (!$select.is(':visible') && $select.css('display') === 'none' && !$select.parent().is(':visible')) {
+      console.warn('⚠ Select element not visible yet:', selector);
+      // Don't return, still try to initialize
+    }
+    
+    // Destroy existing instance if it exists
+    if ($select.hasClass('select2-hidden-accessible')) {
+      ;
+      $select.select2('destroy');
+    }
+    
+    // Ensure multiple attribute for multiple selects
+    var isMultiple = $select.attr('multiple') !== undefined;
+    if (isMultiple && !$select.attr('multiple')) {
+      $select.attr('multiple', 'multiple');
+    }
+    
+    // Merge default options with provided options
+    var defaultOptions = {
+      theme: 'default',
+      width: '100%',
+      placeholder: options.placeholder || (isMultiple ? 'Click to search and select...' : 'Search...'),
+      allowClear: options.allowClear !== undefined ? options.allowClear : false,
+      multiple: isMultiple,
+      closeOnSelect: !isMultiple, // Keep open for multiple, close for single
+      dropdownParent: options.dropdownParent || $(selector).parent()
+    };
+    
+    // Merge with provided options (provided options take precedence)
+    var select2Options = $.extend({}, defaultOptions, options);
+    
+    // Initialize Select2
+    try {
+      $select.select2(select2Options);
+      
+      ;
+      
+      // For multiple selects, keep dropdown open after selection
+      if (isMultiple) {
+        $select.on('select2:select', function(e) {
+          var select2 = $(this).data('select2');
+          setTimeout(function() {
+            if (select2 && select2.$dropdown) {
+              select2.trigger('open');
+              var $searchField = select2.$dropdown.find(':input.select2-search__field');
+              if ($searchField.length) {
+                $searchField.focus();
+              }
+            }
+          }, 50);
+        });
+      }
+      
+      // Ensure visibility after initialization
+      setTimeout(function() {
+        // Hide native select
+        if ($select.hasClass('select2-hidden-accessible')) {
+          $select.css({
+            'display': 'none !important',
+            'visibility': 'hidden',
+            'opacity': '0',
+            'position': 'absolute',
+            'left': '-9999px'
+          });
+        }
+        
+        // Show Select2 container
+        var $container = $select.next('.select2-container');
+        if ($container.length) {
+          $container.css({
+            'display': 'block !important',
+            'visibility': 'visible',
+            'opacity': '1',
+            'width': '100%',
+            'z-index': '9999'
+          });
+          
+          // Make sure the selection box is visible
+          $container.find('.select2-selection').css({
+            'display': 'block !important',
+            'visibility': 'visible',
+            'opacity': '1'
+          });
+          
+          ;
+        } else {
+          console.error('❌ Select2 container not found for:', selector);
+        }
+      }, 100);
+      
+    } catch (e) {
+      console.error('❌ Error initializing Select2 for', selector, ':', e);
+    }
+  });
+}
+</script>
+

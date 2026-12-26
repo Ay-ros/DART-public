@@ -1,0 +1,63 @@
+{% load static %}
+
+<ul class="dropdown-menu dropdown-menu-right user-dropdown">
+  <li class="dropdown-item">
+    <div class="user-header">
+      <div class="d-flex align-items-center">
+        <div class="avatar">
+          {% if user.profile.profile_image %}
+            <img class="user-avatar" src="{% url 'serve_profile_avatar' user.id %}" alt="user avatar"
+                 onerror="this.src='{% static 'images/avatar.svg' %}';">
+          {% else %}
+            <img class="user-avatar" 
+                 src="{% static 'images/avatar.svg' %}" 
+                 alt="user avatar">
+          {% endif %}
+        </div>
+        <div class="user-info">
+          <h6 class="user-name">{{ user.get_full_name }}</h6>
+          {% if user.profile %}
+            <p class="user-role">{{ user.profile.department }}{% if user.profile.role %} • {{ user.profile.role }}{% endif %}</p>
+          {% endif %}
+        </div>
+      </div>
+    </div>
+  </li>
+  
+  <li class="dropdown-item">
+    <a href="{% url 'profile' %}" class="dropdown-link">
+      <i class="zmdi zmdi-account-circle"></i>
+      View Profile
+    </a>
+  </li>
+
+  {% if user.is_staff %}
+  <li class="dropdown-item">
+    <a href="{% url 'admin:index' %}" class="dropdown-link" target="_blank" rel="noopener">
+      <i class="zmdi zmdi-settings"></i>
+      Admin Panel
+    </a>
+  </li>
+  {% endif %}
+  
+  <li class="dropdown-divider"></li>
+  
+  <li class="dropdown-item logout-section">
+    <form method="post" action="{% url 'logout' %}" id="logout-form" class="m-0">
+      {% csrf_token %}
+      <button type="submit" class="logout-btn dropdown-link">
+        <i class="zmdi zmdi-power"></i>
+        Sign Out
+      </button>
+    </form>
+  </li>
+</ul>
+
+<script>
+document.getElementById('logout-form').addEventListener('submit', function(e) {
+  e.preventDefault();
+  if (confirm('Are you sure you want to logout?')) {
+    this.submit();
+  }
+});
+</script>

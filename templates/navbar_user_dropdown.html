@@ -1,0 +1,21 @@
+{% load static %}
+<li class="nav-item dropdown">
+  <a class="nav-link dropdown-toggle dropdown-toggle-nocaret"
+     data-toggle="dropdown"
+     data-display="static"
+     href="javascript:void(0);"
+     role="button"
+     aria-haspopup="true"
+     aria-expanded="false"
+     title="Account menu">
+    <span class="user-profile">
+      {% if user.profile.profile_image %}
+        <img src="{% url 'serve_profile_avatar' user.id %}" class="img-circle" alt="user avatar"
+             onerror="this.src='{% static 'images/avatar.svg' %}';">
+      {% else %}
+        <img src="{% static 'images/avatar.svg' %}" class="img-circle" alt="user avatar">
+      {% endif %}
+    </span>
+  </a>
+  {% include 'logout_dropdown.html' %}
+</li>

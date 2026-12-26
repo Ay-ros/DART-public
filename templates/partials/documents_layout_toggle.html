@@ -1,0 +1,29 @@
+{# Documents list layout switch — Table | Cards #}
+{% if user.is_authenticated %}
+{% with layout=user.profile.documents_layout|default:'table' %}
+<div class="documents-layout-toggle{% if layout == 'card' %} is-cards{% endif %}"
+     data-layout="{{ layout }}"
+     role="group"
+     aria-label="Documents layout">
+  <div class="documents-layout-switch">
+    <span class="documents-layout-switch__thumb" aria-hidden="true"></span>
+    <button type="button"
+            class="documents-layout-option{% if layout != 'card' %} active{% endif %}"
+            data-layout="table"
+            aria-pressed="{% if layout != 'card' %}true{% else %}false{% endif %}"
+            title="Table layout">
+      <i class="fa fa-table" aria-hidden="true"></i>
+      <span>Table</span>
+    </button>
+    <button type="button"
+            class="documents-layout-option{% if layout == 'card' %} active{% endif %}"
+            data-layout="card"
+            aria-pressed="{% if layout == 'card' %}true{% else %}false{% endif %}"
+            title="Card layout">
+      <i class="fa fa-th-large" aria-hidden="true"></i>
+      <span>Cards</span>
+    </button>
+  </div>
+</div>
+{% endwith %}
+{% endif %}

@@ -1,0 +1,27 @@
+{% extends "admin/base.html" %}
+{% load static i18n %}
+
+{% block title %}{% if subtitle %}{{ subtitle }} | {% endif %}{{ title }} | {{ site_title|default:_('DART Admin') }}{% endblock %}
+
+{% block dark-mode-vars %}{% endblock %}
+
+{% block extrastyle %}
+  {{ block.super }}
+  <link rel="stylesheet" href="{% static 'css/dart-admin.css' %}?v=2">
+  <link href="https://fonts.googleapis.com/css2?family=Source+Sans+3:wght@400;500;600;700&display=swap" rel="stylesheet">
+{% endblock %}
+
+{% block branding %}
+<div id="site-name" class="dart-admin-brand">
+  <a href="{% url 'admin:index' %}">
+    <img src="{% static 'images/logo-icon.png' %}?v=2" alt="" class="dart-admin-brand__logo" width="28" height="28">
+    <span class="dart-admin-brand__text">{{ site_header|default:_('DART Admin') }}</span>
+  </a>
+</div>
+{% endblock %}
+
+{% block nav-global %}
+<a href="{% url 'incoming' %}" class="dart-admin-back">
+  ← Back to DART
+</a>
+{% endblock %}

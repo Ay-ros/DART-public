@@ -1,0 +1,129 @@
+{% extends 'base.html' %}
+{% load static %}
+
+{% block title %}DART - Scan QR{% endblock %}
+
+{% block content %}
+<div class="row">
+  <div class="col-12">
+    <div class="card">
+      <div class="card-header">
+        <h6 class="text-dark mb-0">Scan document QR</h6>
+      </div>
+      <div class="card-body">
+        <p class="text-muted mb-4 scan-lead">
+          Use your camera or choose a photo of a DART document QR. If you are the assigned recipient and have not received it yet, scanning marks it received and opens My Documents. You can also receive from
+          <a href="{% url 'incoming' %}">Incoming Documents</a>.
+        </p>
+
+        <div class="scan-workspace">
+          <div id="qr-reader" class="scan-reader"></div>
+
+          <div class="scan-actions mt-3">
+            <button type="button" class="btn btn-primary btn-sm" id="btnStartCam">
+              <i class="fa fa-video-camera mr-1"></i> Use camera
+            </button>
+            <button type="button" class="btn btn-outline-secondary btn-sm" id="btnPickFile">
+              <i class="fa fa-image mr-1"></i> Choose image
+            </button>
+            <input type="file" id="qrFileInput" accept="image/*" class="d-none">
+          </div>
+
+          <p id="qrScanHint" class="text-muted small mt-3 mb-0 scan-hint"></p>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script src="https://cdn.jsdelivr.net/npm/html5-qrcode@2.3.8/html5-qrcode.min.js" crossorigin="anonymous"></script>
+<script>
+(function () {
+  var hint = document.getElementById('qrScanHint');
+  if (typeof Html5Qrcode === 'undefined') {
+    hint.textContent = 'Could not load the scanner library. Check your network connection.';
+    return;
+  }
+
+  var scanner = null;
+  var camRunning = false;
+
+  function navigateIfAllowed(text) {
+    var t = (text || '').trim();
+    if (!t) return false;
+    if (t.indexOf('http://') === 0 || t.indexOf('https://') === 0) {
+      try {
+        var u = new URL(t);
+        if (u.origin === window.location.origin) {
+          window.location.href = t;
+          return true;
+        }
+      } catch (e) {}
+      hint.textContent = 'This QR does not point to this DART site.';
+      return false;
+    }
+    var m = t.match(/^DART:([\w\-]+)$/i);
+    if (m && m[1]) {
+      window.location.href = '/q/' + encodeURIComponent(m[1]) + '/';
+      return true;
+    }
+    hint.textContent = 'Unrecognized QR content. Expected a DART link or DART:TRACKING format.';
+    return false;
+  }
+
+  function stopCam() {
+    if (!scanner || !camRunning) return;
+    scanner.stop().then(function () {
+      camRunning = false;
+    }).catch(function () {
+      camRunning = false;
+    });
+  }
+
+  document.getElementById('btnStartCam').addEventListener('click', function () {
+    hint.textContent = 'Starting camera…';
+    if (!scanner) scanner = new Html5Qrcode('qr-reader');
+    if (camRunning) {
+      stopCam();
+      hint.textContent = 'Camera stopped.';
+      return;
+    }
+    scanner.start(
+      { facingMode: 'environment' },
+      { fps: 8, qrbox: { width: 240, height: 240 } },
+      function (decodedText) {
+        if (navigateIfAllowed(decodedText)) stopCam();
+      },
+      function () {}
+    ).then(function () {
+      camRunning = true;
+      hint.textContent = 'Point the camera at the QR code.';
+    }).catch(function () {
+      hint.textContent = 'Could not start the camera. Try “Choose image” or allow camera access.';
+    });
+  });
+
+  document.getElementById('btnPickFile').addEventListener('click', function () {
+    document.getElementById('qrFileInput').click();
+  });
+
+  document.getElementById('qrFileInput').addEventListener('change', function (e) {
+    var f = e.target.files && e.target.files[0];
+    if (!f) return;
+    hint.textContent = 'Scanning image…';
+    if (!scanner) scanner = new Html5Qrcode('qr-reader');
+    stopCam();
+    scanner.scanFile(f, true).then(function (decodedText) {
+      if (!navigateIfAllowed(decodedText)) {
+        hint.textContent = hint.textContent || 'No usable DART link found in this image.';
+      }
+    }).catch(function () {
+      hint.textContent = 'No QR code found in this image.';
+    });
+    e.target.value = '';
+  });
+})();
+</script>
+{% endblock %}

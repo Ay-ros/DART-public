@@ -1,2 +1,80 @@
-# DART-public
-DART — Document Action and Routing Tracker. A Django application for routing documents, tracking actions and managing tasks.
+# DART · Document Action and Routing Tracker
+
+DART helps an office follow a document from its first submission to its final action. A sender can attach a file, choose recipients and see who has received it. Recipients can record actions, forward the document and track related work.
+
+## How routing works
+
+| Workflow | Who can act |
+| --- | --- |
+| Parallel | Recipients receive the document together and can act independently. |
+| Sequential | The next recipient takes over when the previous step closes. |
+| Collaborative | Recipients review the same document and the creator handles final closure. |
+
+DART also provides QR lookup, PDF previews and visible signature stamps, task assignments, progress notes and in-app notifications. A signature stamp places an image on a PDF. It does not provide certificate-based verification.
+
+## Run locally
+
+Use Python 3.12. The following PowerShell commands start a local demonstration with an empty SQLite database and local file storage. They need no cloud credentials. Run them from the project root.
+
+```powershell
+py -3.12 -m venv .venv
+.\.venv\Scripts\python.exe -m pip install -r requirements.txt
+$env:SECRET_KEY = .\.venv\Scripts\python.exe -c "import secrets; print(secrets.token_urlsafe(64))"
+$env:DEBUG = "True"
+$env:DATABASE_URL = "sqlite:///db.sqlite3"
+.\.venv\Scripts\python.exe manage.py migrate
+.\.venv\Scripts\python.exe manage.py createsuperuser
+.\.venv\Scripts\python.exe manage.py runserver
+```
+
+Open [the sign-in page](http://127.0.0.1:8000/login/) with the account you created. The environment variables above last for the current PowerShell session. To keep a stable local key, store it in an untracked `.env` file. Keep debug mode on your own machine only.
+
+For PostgreSQL, use a connection URL for an empty development database before running migrations. The hosted application uses PostgreSQL. SQLite is intended for a local walkthrough.
+
+## Try a document handoff
+
+1. Open [Django admin](http://127.0.0.1:8000/admin/) and add a second user with a distinct username, email, department, role and password. Use fictional data.
+2. As the sender, create an outgoing document with a sample PDF and select the second user as a recipient. Note the tracking number.
+3. Sign in as the recipient in a separate browser session. Open Incoming, receive the document and add an action.
+4. Return to the sender's session and check the action history for the same tracking number.
+
+To run the tests, use the same environment and run `.\.venv\Scripts\python.exe manage.py test login`.
+
+## Code guide
+
+| Location | Responsibility |
+| --- | --- |
+| [login/models.py](login/models.py) | Documents, routing steps, tasks, assignments and notifications |
+| [login/permissions.py](login/permissions.py) | Document access and workflow checks |
+| [login/views.py](login/views.py) | Request handling and document actions |
+| [login/pdf_qr.py](login/pdf_qr.py) and [login/pdf_signature.py](login/pdf_signature.py) | QR placement, PDF previews and signature stamps |
+| [templates](templates) and [static](static) | Django pages, styles, scripts and fonts |
+| [dart/hosted_settings.py](dart/hosted_settings.py) | Hosted database, storage and HTTPS configuration |
+
+## Deployment
+
+The hosted setup uses a Render web service running Django through Gunicorn, Neon PostgreSQL for application data and a private Neon Object Storage bucket for uploads. WhiteNoise serves static files. This repository is a source snapshot with its own history. The live service is managed separately.
+
+To deploy your own instance, use [render-free.yaml](render-free.yaml) as the Blueprint path. Provision an empty database and a private bucket. Enter the following values in Render's environment settings.
+
+| Variable | Value |
+| --- | --- |
+| `DATABASE_URL` | Direct PostgreSQL connection URL with TLS enabled |
+| `AWS_S3_ENDPOINT_URL` | Neon storage endpoint from `AWS_ENDPOINT_URL_S3`, without a bucket path |
+| `AWS_S3_REGION_NAME` | Storage region from `AWS_REGION` |
+| `AWS_STORAGE_BUCKET_NAME` | Name of your private bucket |
+| `AWS_ACCESS_KEY_ID` and `AWS_SECRET_ACCESS_KEY` | Storage credentials for this instance |
+
+The Blueprint generates `SECRET_KEY` and `ADMIN_PASSWORD`. On an empty database, the startup command creates the initial admin account. Retrieve the password in Render and change it at first sign-in. The `/healthz` endpoint checks the web process. Verify database access and private upload retrieval separately.
+
+Email delivery requires a configured mail provider. No scheduled jobs or backups are provisioned by the Blueprint. Some pages load browser libraries and fonts from public CDNs.
+
+## Data handling
+
+Use test data for demonstrations. Keep real documents, profile images, signatures, database backups, passwords and API keys out of version control. The public copy excludes runtime data and deployment credentials. CSV imports omit passwords. New imported accounts need a password set through Django admin before sign-in.
+
+## Contributors
+
+- Ayo Rosario M. Balajeboco
+- Adrian Seibarh N. Labadia
+- Prince Charles Aninon

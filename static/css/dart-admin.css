@@ -1,0 +1,702 @@
+/*
+ * DART Admin — theme overlay for Django admin
+ * Matches the main app: primary blue, soft surfaces, rounded cards.
+ */
+
+:root {
+  --dart-primary: #2b6cb0;
+  --dart-primary-dark: #2c5282;
+  --dart-primary-light: #3182ce;
+  --dart-primary-bg: #ebf8ff;
+  --dart-gray-50: #f7fafc;
+  --dart-gray-100: #edf2f7;
+  --dart-gray-200: #e2e8f0;
+  --dart-gray-300: #cbd5e0;
+  --dart-gray-400: #a0aec0;
+  --dart-gray-500: #718096;
+  --dart-gray-600: #4a5568;
+  --dart-gray-700: #2d3748;
+  --dart-gray-800: #1a202c;
+  --dart-white: #ffffff;
+  --dart-danger: #e53e3e;
+  --dart-success: #38a169;
+  --dart-radius: 10px;
+  --dart-shadow: 0 8px 24px rgba(15, 23, 42, 0.08);
+
+  /* Override Django admin CSS variables (Django 4.2+/5) */
+  --primary: #2b6cb0;
+  --secondary: #2c5282;
+  --accent: #3182ce;
+  --primary-fg: #fff;
+  --body-fg: #2d3748;
+  --body-bg: #f7fafc;
+  --body-quiet-color: #718096;
+  --body-loud-color: #1a202c;
+  --header-color: #fff;
+  --header-branding-color: #fff;
+  --header-bg: #2b6cb0;
+  --header-link-color: #ebf8ff;
+  --breadcrumbs-fg: #4a5568;
+  --breadcrumbs-link-fg: #2b6cb0;
+  --breadcrumbs-bg: #edf2f7;
+  --link-fg: #2b6cb0;
+  --link-hover-color: #2c5282;
+  --link-selected-fg: #2c5282;
+  --hairline-color: #e2e8f0;
+  --border-color: #e2e8f0;
+  --darkened-bg: #edf2f7;
+  --selected-bg: #ebf8ff;
+  --selected-row: #ebf8ff;
+  --button-bg: #2b6cb0;
+  --button-hover-bg: #2c5282;
+  --default-button-bg: #2b6cb0;
+  --default-button-hover-bg: #2c5282;
+  --close-button-bg: #718096;
+  --close-button-hover-bg: #4a5568;
+  --delete-button-bg: #e53e3e;
+  --delete-button-hover-bg: #c53030;
+  --object-tools-fg: #fff;
+  --object-tools-bg: #3182ce;
+  --object-tools-hover-bg: #2b6cb0;
+  --message-success-bg: #c6f6d5;
+  --message-warning-bg: #fefcbf;
+  --message-error-bg: #fed7d7;
+  --dark-theme: initial;
+}
+
+html[data-theme="dark"],
+html[data-theme="auto"] {
+  color-scheme: light;
+}
+
+html {
+  font-family: "Source Sans 3", "Segoe UI", system-ui, sans-serif;
+}
+
+body {
+  background: linear-gradient(160deg, #f7fafc 0%, #edf2f7 55%, #e8eef5 100%) !important;
+  color: var(--dart-gray-700) !important;
+  font-family: "Source Sans 3", "Segoe UI", system-ui, sans-serif !important;
+}
+
+/* Header */
+#header {
+  background: linear-gradient(135deg, #2b6cb0, #3182ce) !important;
+  border-bottom: none !important;
+  box-shadow: 0 4px 16px rgba(43, 108, 176, 0.28);
+  padding: 0.65rem 1.25rem !important;
+  align-items: center;
+}
+
+#branding {
+  float: none !important;
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+}
+
+.dart-admin-brand a {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.55rem;
+  color: #fff !important;
+  text-decoration: none !important;
+  font-weight: 700;
+  font-size: 1.15rem;
+  letter-spacing: 0.01em;
+}
+
+.dart-admin-brand__logo {
+  width: 28px;
+  height: 28px;
+  object-fit: contain;
+  border-radius: 6px;
+  background: rgba(255, 255, 255, 0.15);
+  padding: 2px;
+}
+
+#user-tools {
+  float: none !important;
+  margin: 0 !important;
+  padding: 0 !important;
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  flex-wrap: wrap;
+}
+
+#user-tools,
+#user-tools a,
+#user-tools strong {
+  color: #ebf8ff !important;
+  font-weight: 500;
+}
+
+#user-tools a:hover {
+  color: #fff !important;
+  text-decoration: underline;
+}
+
+#logout-form button {
+  background: rgba(255, 255, 255, 0.16) !important;
+  border: none !important;
+  border-radius: 999px !important;
+  color: #fff !important;
+  font-weight: 600 !important;
+  padding: 0.3rem 0.75rem !important;
+  cursor: pointer;
+}
+
+#logout-form button:hover {
+  background: rgba(255, 255, 255, 0.28) !important;
+}
+
+.dart-admin-back {
+  display: inline-flex;
+  align-items: center;
+  margin-left: 0.5rem;
+  padding: 0.35rem 0.75rem;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.16);
+  color: #fff !important;
+  font-size: 0.82rem;
+  font-weight: 600;
+  text-decoration: none !important;
+  transition: background 0.15s ease;
+}
+
+.dart-admin-back:hover {
+  background: rgba(255, 255, 255, 0.28);
+  color: #fff !important;
+}
+
+/* Hide Django theme toggle — DART admin is light-only */
+.theme-toggle,
+button.theme-toggle {
+  display: none !important;
+}
+
+/* Breadcrumbs */
+div.breadcrumbs {
+  background: transparent !important;
+  color: var(--dart-gray-500) !important;
+  padding: 0.85rem 1.5rem 0.35rem !important;
+  font-size: 0.85rem;
+  border: none !important;
+}
+
+div.breadcrumbs a {
+  color: var(--dart-primary) !important;
+  font-weight: 600;
+}
+
+/* Content shell */
+#container {
+  height: auto !important;
+  min-height: 100vh;
+}
+
+#main {
+  padding: 0 1.25rem 2rem !important;
+}
+
+#content {
+  padding: 0.75rem 0 1.5rem !important;
+  max-width: 1200px;
+  margin: 0 auto;
+}
+
+#content h1 {
+  color: var(--dart-gray-800);
+  font-weight: 700;
+  font-size: 1.55rem;
+  margin: 0.5rem 0 1rem;
+}
+
+/* Dashboard modules */
+.dashboard #content {
+  max-width: 1100px;
+}
+
+.module,
+#changelist,
+.inline-group,
+fieldset.module {
+  background: var(--dart-white) !important;
+  border: 1px solid var(--dart-gray-200) !important;
+  border-radius: var(--dart-radius) !important;
+  box-shadow: var(--dart-shadow);
+  overflow: hidden;
+}
+
+.module h2,
+.module caption,
+.inline-group h2,
+#changelist-filter h2,
+fieldset.module h2,
+.inline-related h3 {
+  background: linear-gradient(135deg, #2b6cb0, #3182ce) !important;
+  color: #fff !important;
+  font-weight: 600 !important;
+  font-size: 0.9rem !important;
+  letter-spacing: 0.02em;
+  border: none !important;
+  padding: 0.7rem 1rem !important;
+}
+
+.module table,
+#result_list {
+  border: none !important;
+}
+
+.module caption + table,
+.module table caption {
+  caption-side: top;
+}
+
+#content-related .module h2 {
+  background: var(--dart-gray-100) !important;
+  color: var(--dart-gray-700) !important;
+}
+
+/* Tables */
+#result_list thead th,
+.module table thead th {
+  background: var(--dart-gray-50) !important;
+  color: var(--dart-gray-600) !important;
+  font-weight: 600;
+  border-bottom: 1px solid var(--dart-gray-200) !important;
+  white-space: nowrap;
+}
+
+#result_list tbody tr:nth-child(even),
+.row2 {
+  background: var(--dart-gray-50) !important;
+}
+
+#result_list tbody tr:hover,
+.row1:hover,
+.row2:hover {
+  background: var(--dart-primary-bg) !important;
+}
+
+#result_list td,
+#result_list th {
+  border-bottom: 1px solid var(--dart-gray-100) !important;
+  vertical-align: middle;
+}
+
+a:link,
+a:visited {
+  color: var(--dart-primary);
+}
+
+a:hover {
+  color: var(--dart-primary-dark);
+}
+
+/* Buttons & object tools — always white text on filled controls */
+.object-tools {
+  margin-bottom: 0.85rem !important;
+}
+
+.object-tools a,
+.object-tools a:link,
+.object-tools a:visited,
+.object-tools a:hover,
+.object-tools a:focus,
+.object-tools a:active,
+.object-tools li a,
+input[type="submit"],
+input[type="submit"]:hover,
+input[type="submit"]:focus,
+input[type="button"],
+input[type="button"]:hover,
+button,
+button:hover,
+button.default,
+button.default:hover,
+.submit-row input,
+.submit-row input:hover,
+.submit-row input:focus,
+a.button,
+a.button:link,
+a.button:visited,
+a.button:hover,
+a.button:focus,
+.button,
+.button:hover,
+.button.default,
+.button.default:hover {
+  background: var(--dart-primary) !important;
+  color: #ffffff !important;
+  border: none !important;
+  border-radius: 8px !important;
+  box-shadow: 0 2px 8px rgba(43, 108, 176, 0.25);
+  font-weight: 600 !important;
+  padding: 0.45rem 0.9rem !important;
+  text-decoration: none !important;
+  transition: background 0.15s ease, transform 0.15s ease, box-shadow 0.15s ease;
+}
+
+.object-tools a:hover,
+input[type="submit"]:hover,
+input[type="button"]:hover,
+button:hover,
+button.default:hover,
+.submit-row input:hover,
+a.button:hover,
+.button:hover,
+.button.default:hover {
+  background: var(--dart-primary-dark) !important;
+  color: #ffffff !important;
+  transform: translateY(-1px);
+}
+
+/* Secondary / cancel actions stay readable on light surfaces */
+a.cancel-link,
+a.cancel-link:link,
+a.cancel-link:visited,
+.submit-row a.closelink,
+.submit-row a.closelink:link,
+.submit-row a.closelink:visited {
+  background: transparent !important;
+  color: var(--dart-gray-600) !important;
+  box-shadow: none !important;
+  font-weight: 600 !important;
+}
+
+a.cancel-link:hover,
+.submit-row a.closelink:hover {
+  color: var(--dart-gray-800) !important;
+  background: var(--dart-gray-100) !important;
+}
+
+.deletelink,
+.deletelink:link,
+.deletelink:visited,
+.deletelink:hover,
+.deletelink-box a.deletelink,
+.deletelink-box a.deletelink:hover,
+.submit-row a.deletelink,
+.submit-row a.deletelink:link,
+.submit-row a.deletelink:visited,
+.submit-row a.deletelink:hover {
+  background: var(--dart-danger) !important;
+  color: #ffffff !important;
+}
+
+/* Module / section headers: keep title white; don't let link rules darken it */
+.module h2,
+.module h2 a,
+.module h2 a:link,
+.module h2 a:visited,
+.module caption,
+.module caption a,
+.inline-group h2,
+fieldset.module h2,
+.inline-related h3,
+#changelist-filter h2 {
+  color: #ffffff !important;
+}
+
+#content-related .module h2,
+#content-related .module h2 a,
+#content-related .module h2 a:link,
+#content-related .module h2 a:visited {
+  color: var(--dart-gray-700) !important;
+}
+
+/* Paginator + action bar */
+.paginator a,
+.paginator a:link,
+.paginator a:visited,
+.actions button,
+.actions select + button,
+#changelist .actions button {
+  background: var(--dart-primary) !important;
+  color: #ffffff !important;
+}
+
+.paginator a:hover,
+.actions button:hover {
+  background: var(--dart-primary-dark) !important;
+  color: #ffffff !important;
+}
+
+.paginator .this-page {
+  background: var(--dart-primary-bg) !important;
+  color: var(--dart-primary-dark) !important;
+  font-weight: 700;
+}
+
+/* History / tools links that look like buttons */
+.object-tools a.viewsitelink,
+.object-tools a.historylink,
+.object-tools a.addlink,
+.object-tools a.viewsitelink:link,
+.object-tools a.historylink:link,
+.object-tools a.addlink:link {
+  color: #ffffff !important;
+}
+
+/* Forms */
+input[type="text"],
+input[type="password"],
+input[type="email"],
+input[type="url"],
+input[type="number"],
+input[type="tel"],
+textarea,
+select,
+.vTextField,
+.vLargeTextField,
+.vURLField {
+  border: 1.5px solid var(--dart-gray-200) !important;
+  border-radius: 8px !important;
+  background: var(--dart-gray-50) !important;
+  color: var(--dart-gray-800) !important;
+  padding: 0.45rem 0.65rem !important;
+  box-shadow: none !important;
+}
+
+input:focus,
+textarea:focus,
+select:focus {
+  border-color: var(--dart-primary) !important;
+  background: #fff !important;
+  outline: none !important;
+  box-shadow: 0 0 0 3px rgba(43, 108, 176, 0.12) !important;
+}
+
+.form-row {
+  border-bottom: 1px solid var(--dart-gray-100) !important;
+  padding: 0.85rem 1rem !important;
+}
+
+.aligned label {
+  color: var(--dart-gray-700);
+  font-weight: 600;
+}
+
+.help,
+.helptext,
+p.help {
+  color: var(--dart-gray-500) !important;
+}
+
+/* Filter sidebar */
+#changelist-filter {
+  background: var(--dart-white) !important;
+  border: 1px solid var(--dart-gray-200) !important;
+  border-radius: var(--dart-radius) !important;
+  box-shadow: var(--dart-shadow);
+  overflow: hidden;
+}
+
+#changelist-filter h3 {
+  color: var(--dart-gray-700);
+  font-weight: 600;
+}
+
+#changelist-filter li.selected a {
+  color: var(--dart-primary-dark) !important;
+  font-weight: 700;
+}
+
+/* Messages */
+ul.messagelist li {
+  border-radius: 8px !important;
+  border: 1px solid transparent;
+  margin: 0.5rem 0 !important;
+}
+
+ul.messagelist li.success {
+  background: #c6f6d5 !important;
+  border-color: #9ae6b4;
+  color: #22543d;
+}
+
+ul.messagelist li.warning {
+  background: #fefcbf !important;
+  border-color: #f6e05e;
+  color: #744210;
+}
+
+ul.messagelist li.error {
+  background: #fed7d7 !important;
+  border-color: #feb2b2;
+  color: #742a2a;
+}
+
+/* Login page */
+.login {
+  background: linear-gradient(160deg, #f7fafc 0%, #edf2f7 100%) !important;
+}
+
+.login #header {
+  display: none !important;
+}
+
+.login #container {
+  max-width: 420px;
+  margin: 4rem auto;
+  background: #fff !important;
+  border: 1px solid var(--dart-gray-200);
+  border-radius: 12px;
+  box-shadow: 0 12px 32px rgba(15, 23, 42, 0.1);
+  overflow: hidden;
+  position: relative;
+}
+
+.login #container::before {
+  content: "";
+  display: block;
+  height: 4px;
+  background: linear-gradient(90deg, #2b6cb0, #3182ce);
+}
+
+.login #content {
+  padding: 1.5rem 1.75rem 1.75rem !important;
+}
+
+.login #content-main {
+  float: none !important;
+  width: 100% !important;
+}
+
+.login .form-row {
+  border: none !important;
+  padding: 0.5rem 0 !important;
+}
+
+.login .submit-row {
+  background: transparent !important;
+  border: none !important;
+  padding: 1rem 0 0 !important;
+}
+
+/* CSV import card (shared) */
+.dart-admin-import {
+  max-width: 720px;
+  margin: 1.5rem auto 2rem;
+  background: #fff;
+  border: 1px solid #e2e8f0;
+  border-radius: 12px;
+  box-shadow: 0 8px 24px rgba(15, 23, 42, 0.08);
+  overflow: hidden;
+}
+
+.dart-admin-import__header {
+  background: linear-gradient(135deg, #2b6cb0, #3182ce);
+  color: #fff;
+  padding: 1.1rem 1.35rem;
+  font-weight: 700;
+  font-size: 1.05rem;
+}
+
+.dart-admin-import__body {
+  padding: 1.35rem;
+  color: #2d3748;
+}
+
+.dart-admin-import__body p {
+  color: #4a5568;
+  line-height: 1.5;
+}
+
+.dart-admin-import code,
+.dart-admin-import pre {
+  background: #f7fafc;
+  border: 1px solid #e2e8f0;
+  border-radius: 8px;
+  color: #2d3748;
+}
+
+.dart-admin-import pre {
+  padding: 0.75rem 1rem;
+  overflow-x: auto;
+  font-size: 0.85rem;
+}
+
+.dart-admin-import code {
+  padding: 0.1rem 0.35rem;
+  font-size: 0.85rem;
+}
+
+.dart-admin-import .submit-row {
+  margin-top: 1.25rem;
+  display: flex;
+  gap: 0.75rem;
+  align-items: center;
+  background: transparent !important;
+  border: none !important;
+  padding: 0 !important;
+}
+
+.dart-admin-import .default,
+.dart-admin-import input[type="submit"] {
+  background: #2b6cb0 !important;
+  color: #ffffff !important;
+}
+
+.dart-admin-import a.cancel-link {
+  color: #4a5568;
+  text-decoration: none;
+  font-weight: 600;
+}
+
+/* Import CSV tool button on changelist */
+.object-tools a.addlink[href*="import-csv"],
+.object-tools a[href$="import-csv/"] {
+  background: #2b6cb0 !important;
+}
+
+/* Django nav sidebar */
+#nav-sidebar {
+  background: #fff !important;
+  border-right: 1px solid var(--dart-gray-200) !important;
+}
+
+#nav-sidebar .current-model {
+  background: var(--dart-primary-bg) !important;
+}
+
+#nav-filter {
+  border-radius: 8px !important;
+  border: 1.5px solid var(--dart-gray-200) !important;
+}
+
+.toggle-nav-sidebar {
+  border-color: var(--dart-gray-200) !important;
+  background: #fff !important;
+  color: var(--dart-gray-700) !important;
+  box-shadow: none !important;
+}
+
+.toggle-nav-sidebar:hover {
+  background: var(--dart-gray-50) !important;
+  color: var(--dart-gray-800) !important;
+  transform: none !important;
+}
+
+/* Responsive */
+@media (max-width: 767px) {
+  #header {
+    flex-wrap: wrap;
+    gap: 0.5rem;
+  }
+
+  #user-tools {
+    width: 100%;
+    justify-content: flex-start;
+  }
+
+  #main {
+    padding: 0 0.75rem 1.5rem !important;
+  }
+
+  .dart-admin-back {
+    margin-left: 0;
+  }
+}

@@ -1,0 +1,48 @@
+{% extends "admin/base_site.html" %}
+{% load i18n static %}
+
+{% block title %}Import users CSV | {{ site_title|default:"DART Admin" }}{% endblock %}
+
+{% block breadcrumbs %}
+<div class="breadcrumbs">
+  <a href="{% url 'admin:index' %}">{% trans 'Home' %}</a>
+  &rsaquo; <a href="{% url 'admin:auth_user_changelist' %}">Users</a>
+  &rsaquo; Import CSV
+</div>
+{% endblock %}
+
+{% block content %}
+<div class="dart-admin-import">
+  <div class="dart-admin-import__header">Import users from CSV</div>
+  <div class="dart-admin-import__body">
+    <p>
+      Upload a CSV without passwords. Set a password for each new account in Django admin.
+      Existing accounts keep their passwords.
+    </p>
+
+    <p><strong>Required header</strong></p>
+    <pre>{{ sample_headers }}</pre>
+
+    <p><strong>Example row</strong></p>
+    <pre>{{ sample_row }}</pre>
+
+    <form method="post" enctype="multipart/form-data" novalidate>
+      {% csrf_token %}
+      <div class="form-row">
+        {{ form.csv_file.label_tag }}
+        {{ form.csv_file }}
+        {% if form.csv_file.help_text %}
+          <div class="help">{{ form.csv_file.help_text }}</div>
+        {% endif %}
+        {% if form.csv_file.errors %}
+          <ul class="errorlist">{% for e in form.csv_file.errors %}<li>{{ e }}</li>{% endfor %}</ul>
+        {% endif %}
+      </div>
+      <div class="submit-row">
+        <input type="submit" class="default" value="Import users">
+        <a class="cancel-link" href="{% url 'admin:auth_user_changelist' %}">Cancel</a>
+      </div>
+    </form>
+  </div>
+</div>
+{% endblock %}

@@ -1,0 +1,112 @@
+{% load static %}
+<!--Start sidebar-wrapper-->
+<div id="sidebar-wrapper">
+  <div class="brand-logo">
+    <a href="{% url 'index' %}">
+      <span class="logo-mark">
+        <img src="{% static 'images/logo-icon.png' %}?v=2" class="logo-icon" alt="DART">
+      </span>
+      <span class="logo-text">DART</span>
+    </a>
+  </div>
+  <ul class="sidebar-menu do-nicescrol">
+    <li class="sidebar-header">DOCUMENTS</li>
+    <li{% if request.resolver_match.url_name == 'incoming' %} class="active"{% endif %}>
+      <a href="{% url 'incoming' %}" class="waves-effect">
+        <i class="zmdi zmdi-inbox"></i> <span>Incoming Documents</span>
+      </a>
+    </li>
+    <li{% if request.resolver_match.url_name == 'outgoing' %} class="active"{% endif %}>
+      <a href="{% url 'outgoing' %}" class="waves-effect">
+        <i class="zmdi zmdi-mail-send"></i> <span>Outgoing Documents</span>
+      </a>
+    </li>
+    <li{% if request.resolver_match.url_name == 'mydoc' %} class="active"{% endif %}>
+      <a href="{% url 'mydoc' %}" class="waves-effect">
+        <i class="zmdi zmdi-file-text"></i> <span>My Documents</span>
+      </a>
+    </li>
+    <li{% if request.resolver_match.url_name == 'createrec' %} class="active"{% endif %}>
+      <a href="{% url 'createrec' %}" class="waves-effect">
+        <i class="zmdi zmdi-plus-circle"></i> <span>Create Record</span>
+      </a>
+    </li>
+    <li{% if request.resolver_match.url_name == 'scan_qr' %} class="active"{% endif %}>
+      <a href="{% url 'scan_qr' %}" class="waves-effect">
+        <i class="zmdi zmdi-camera"></i> <span>Scan QR</span>
+      </a>
+    </li>
+    <li{% if request.resolver_match.url_name == 'allrec' %} class="active"{% endif %}>
+      <a href="{% url 'allrec' %}" class="waves-effect">
+        <i class="zmdi zmdi-collection-text"></i> <span>All Records</span>
+      </a>
+    </li>
+    
+    <li class="sidebar-header">TASKS</li>
+    <li{% if request.resolver_match.url_name == 'tasks' %} class="active"{% endif %}>
+      <a href="{% url 'tasks' %}" class="waves-effect">
+        <i class="zmdi zmdi-calendar-check"></i> <span>Incoming Tasks</span>
+      </a>
+    </li>
+    <li{% if request.resolver_match.url_name == 'tasks2' %} class="active"{% endif %}>
+      <a href="{% url 'tasks2' %}" class="waves-effect">
+        <i class="zmdi zmdi-calendar-note"></i> <span>Outgoing Tasks</span>
+      </a>
+    </li>
+    <li{% if request.resolver_match.url_name == 'completed_tasks' %} class="active"{% endif %}>
+      <a href="{% url 'completed_tasks' %}" class="waves-effect">
+        <i class="zmdi zmdi-check-all"></i> <span>Completed Tasks</span>
+      </a>
+    </li>
+    
+    <li class="sidebar-header">USER</li>
+    {% if user.is_staff %}
+    <li>
+      <a href="{% url 'admin:index' %}" class="waves-effect" target="_blank" rel="noopener">
+        <i class="zmdi zmdi-settings"></i> <span>Admin Panel</span>
+      </a>
+    </li>
+    {% endif %}
+    <li{% if request.resolver_match.url_name == 'notif' %} class="active"{% endif %}>
+      <a href="{% url 'notif' %}" class="waves-effect">
+        <i class="zmdi zmdi-notifications"></i> <span>Notifications</span>
+        <span class="badge badge-pill badge-danger float-right" id="sidebarNotifBadge" style="display: none;"></span>
+      </a>
+    </li>
+    <li{% if request.resolver_match.url_name == 'profile' %} class="active"{% endif %}>
+      <a href="{% url 'profile' %}" class="waves-effect">
+        <i class="zmdi zmdi-account-circle"></i> <span>Profile</span>
+      </a>
+    </li>
+    <li>
+      <form method="post" action="{% url 'logout' %}" class="m-0" id="sidebar-logout-form">
+        {% csrf_token %}
+        <a href="{% url 'logout' %}" class="waves-effect text-danger sidebar-logout-link"
+           onclick="event.preventDefault(); if (confirm('Are you sure you want to logout?')) document.getElementById('sidebar-logout-form').submit();">
+          <i class="zmdi zmdi-power"></i> <span>Sign Out</span>
+        </a>
+      </form>
+    </li>
+  </ul>
+</div>
+<!--End sidebar-wrapper-->
+
+<button type="button" class="sidebar-tab toggle-menu" aria-label="Toggle sidebar" title="Toggle sidebar">
+  <i class="zmdi zmdi-chevron-left sidebar-tab-icon" aria-hidden="true"></i>
+</button>
+
+<!--Start topbar header-->
+<header class="topbar-nav">
+  <nav class="navbar navbar-expand fixed-top">
+    <ul class="navbar-nav mr-auto align-items-center">
+    </ul>
+    <ul class="navbar-nav align-items-center right-nav-link ml-auto">
+      <li class="nav-item d-flex align-items-center topbar-layout-item">
+        {% include 'partials/documents_layout_toggle.html' %}
+      </li>
+      {% include 'notification-dropdown.html' %}
+      {% include 'navbar_user_dropdown.html' %}
+    </ul>
+  </nav>
+</header>
+<!--End topbar header-->

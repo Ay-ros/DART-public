@@ -1,0 +1,1462 @@
+<!-- Reusable Document Details Modal -->
+<div class="modal fade" id="docDetailsModal" tabindex="-1" role="dialog" aria-labelledby="docDetailsModalLabel" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable modal-xl doc-modal-dialog" role="document">
+    <div class="modal-content doc-modal-content">
+      <div class="modal-header doc-modal-header">
+        <h5 class="modal-title mb-0" id="docDetailsModalLabel"></h5>
+        <button type="button" class="close text-white" data-dismiss="modal" aria-label="Close">
+          <span aria-hidden="true">&times;</span>
+        </button>
+      </div>
+      <div class="modal-body doc-modal-body p-0">
+        <div class="doc-modal-left">
+          <div class="doc-modal-section">
+            <h6 class="doc-modal-section-title">File details</h6>
+            <dl class="doc-modal-dl">
+              <div class="doc-modal-dl-row">
+                <dt>Origin</dt>
+                <dd>
+                  <div id="modal-origin" class="doc-modal-origin-name"></div>
+                  <div id="modal-origin-details" class="doc-modal-origin-details"></div>
+                </dd>
+              </div>
+              <div class="doc-modal-dl-row">
+                <dt>Type</dt>
+                <dd id="modal-type"></dd>
+              </div>
+              <div class="doc-modal-dl-row">
+                <dt>Deadline</dt>
+                <dd id="modal-deadline"></dd>
+              </div>
+              <div class="doc-modal-dl-row">
+                <dt>Status</dt>
+                <dd><span id="modal-status"></span></dd>
+              </div>
+              <div class="doc-modal-dl-row">
+                <dt>Remarks</dt>
+                <dd id="modal-remarks"></dd>
+              </div>
+              <div class="doc-modal-dl-row">
+                <dt>File</dt>
+                <dd><a id="modal-file-link" class="doc-modal-file-link" href="#" target="_blank" rel="noopener">View original file</a></dd>
+              </div>
+            </dl>
+          </div>
+
+          <div class="doc-modal-section">
+            <h6 class="doc-modal-section-title">Actions taken</h6>
+            <div id="modal-actions-timeline" class="doc-modal-timeline"></div>
+          </div>
+
+          {% if allow_add_action|default:"yes" != "no" %}
+          <div class="doc-modal-section doc-modal-section--form" id="docModalAddActionSection">
+            <h6 class="doc-modal-section-title">Add action</h6>
+            <form id="docActionForm" class="doc-modal-action-form" method="POST" action="{% url 'add_action' %}" enctype="multipart/form-data">
+              {% csrf_token %}
+              <input type="hidden" name="document_id" id="modalDocumentId">
+              <input type="hidden" name="workflow_type" id="modalWorkflowType">
+              <div class="form-group mb-2">
+                <textarea name="action" placeholder="Describe the action taken…" required class="form-control form-control-sm" rows="3"></textarea>
+              </div>
+              <div class="doc-modal-qr-options">
+                <div class="custom-control custom-checkbox mb-2">
+                  <input type="checkbox" class="custom-control-input" id="modalEmbedQr" name="embed_qr" value="1">
+                  <label class="custom-control-label" for="modalEmbedQr">Embed verification QR when replacing file (PDF only)</label>
+                </div>
+                <label for="modalQrPlacement" class="form-label mb-1">QR placement</label>
+                <select name="qr_placement" id="modalQrPlacement" class="form-control form-control-sm">
+                  <option value="TOP_RIGHT" selected>Top right</option>
+                  <option value="TOP_LEFT">Top left</option>
+                  <option value="BOTTOM_RIGHT">Bottom right</option>
+                  <option value="BOTTOM_LEFT">Bottom left</option>
+                  <option value="CENTER">Center</option>
+                </select>
+              </div>
+              <div class="doc-modal-form-actions">
+                <button type="submit" class="btn btn-primary btn-sm">Submit</button>
+                <label for="modal-file-upload" id="uploadLabel" class="btn btn-outline-secondary btn-sm mb-0">
+                  <input type="file" id="modal-file-upload" name="attachments" multiple hidden />
+                  <i class="fa fa-upload mr-1"></i> Upload
+                </label>
+                <span class="upload-note" id="uploadNote">Max. size: 5MB</span>
+              </div>
+              <div id="workflowMessage" class="mt-2" style="display: none;">
+                <small class="text-info">
+                  <i class="fa fa-info-circle mr-1"></i>
+                  <span id="workflowMessageText"></span>
+                </small>
+              </div>
+            </form>
+          </div>
+
+          <div class="doc-modal-section doc-modal-section--form" id="docModalSignSection">
+            <h6 class="doc-modal-section-title">Add signature</h6>
+            <div class="doc-modal-sign-options" id="docSignPanel">
+              <p class="doc-modal-sign-hint mb-2" id="docSignPdfHint">Use your saved signature, or draw/upload once for this document. Name and date are applied automatically.</p>
+              <p class="doc-modal-sign-hint text-muted d-none" id="docSignNotPdf">Signing is available for PDF files only.</p>
+
+              <div id="docSignControls">
+                <div class="sign-source-switch mb-2" role="group" aria-label="Signature source" id="signSourceSwitch">
+                  <button type="button" class="sign-source-option active" data-source="draw" aria-pressed="true">Draw</button>
+                  <button type="button" class="sign-source-option" data-source="upload" aria-pressed="false">Upload</button>
+                  <button type="button" class="sign-source-option d-none" data-source="saved" id="signSourceSavedBtn" aria-pressed="false">Saved</button>
+                </div>
+
+                <div id="signDrawWrap" class="mb-2">
+                  <canvas id="signPad" class="sign-pad" width="320" height="120"></canvas>
+                </div>
+
+                <div id="signUploadWrap" class="mb-2 d-none">
+                  <input type="file" id="signUploadInput" accept="image/png,image/jpeg,image/webp,image/gif" class="d-none" tabindex="-1">
+                  <div class="sign-upload-preview d-none" id="signUploadPreviewWrap">
+                    <img id="signUploadPreview" alt="Uploaded signature" />
+                    <button type="button" class="btn btn-link btn-sm p-0" id="signUploadClear">Remove</button>
+                  </div>
+                  <p class="sign-upload-filename text-muted small mb-0 mt-1" id="signUploadName">PNG, JPG, or WebP · max 2MB</p>
+                </div>
+
+                <div id="signSavedWrap" class="mb-2 d-none">
+                  <img id="signSavedPreview" class="sign-saved-preview" alt="Saved signature" />
+                </div>
+
+                <div class="sign-actions-row mb-2" id="signSourceActions">
+                  <button type="button" class="btn btn-outline-secondary btn-sm" id="signPadClear">Clear pad</button>
+                  <button type="button" class="btn btn-outline-secondary btn-sm d-none" id="signUploadPick">
+                    <i class="fa fa-upload mr-1" aria-hidden="true"></i> Choose image
+                  </button>
+                </div>
+
+                <p class="doc-modal-sign-meta mb-2" id="signAutoMeta">
+                  Signing as <strong id="signSignerNameDisplay">—</strong>
+                  · <span id="signDateDisplay">—</span>
+                </p>
+                <p class="doc-modal-sign-hint mb-2">
+                  Manage your saved signature on
+                  <a href="{% url 'profile' %}">Profile</a>.
+                </p>
+                <div class="sign-place-controls mb-2">
+                  <div class="sign-page-stepper" role="group" aria-label="Page">
+                    <span class="sign-place-controls__label">Page</span>
+                    <div class="sign-page-stepper__row">
+                      <button type="button" class="sign-page-stepper__btn" id="signPagePrev" aria-label="Previous page" title="Previous page">‹</button>
+                      <div class="sign-page-stepper__value" id="signPageLabel">1 / 1</div>
+                      <button type="button" class="sign-page-stepper__btn" id="signPageNext" aria-label="Next page" title="Next page">›</button>
+                    </div>
+                    <input type="hidden" id="signPageSelect" value="1">
+                  </div>
+                  <div class="sign-size-control">
+                    <label for="signSizeSlider" class="sign-place-controls__label mb-0">Size</label>
+                    <input type="range" id="signSizeSlider" class="sign-size-slider" min="12" max="70" value="36" aria-label="Signature size">
+                  </div>
+                </div>
+
+                <div class="doc-modal-form-actions">
+                  <button type="button" class="btn btn-outline-primary btn-sm" id="signPlaceBtn">Place on page</button>
+                  <button type="button" class="btn btn-primary btn-sm d-none" id="signApplyBtn">Apply signature</button>
+                  <button type="button" class="btn btn-outline-secondary btn-sm d-none" id="signCancelPlaceBtn">Cancel place</button>
+                </div>
+                <div id="signStatusMsg" class="small text-muted mt-2"></div>
+              </div>
+            </div>
+          </div>
+          {% endif %}
+        </div>
+        <div class="doc-modal-resizer"
+             role="separator"
+             aria-orientation="vertical"
+             aria-label="Resize details and preview"
+             title="Drag to resize"
+             tabindex="0"></div>
+        <div class="doc-modal-right">
+          <div class="doc-modal-preview-label d-md-none">Preview</div>
+          <div id="modal-file-preview"></div>
+        </div>
+      </div>
+      <div class="modal-footer doc-modal-footer">
+        {% if allow_creator_close|default:"no" == "yes" %}
+        <button type="button" class="btn btn-outline-danger btn-sm d-none" id="modalCreatorCloseBtn">
+          <i class="fa fa-check-circle mr-1" aria-hidden="true"></i>Close workflow
+        </button>
+        {% endif %}
+        <button type="button" class="btn btn-outline-secondary btn-sm" data-dismiss="modal">Close</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+(function waitForJQueryModal() {
+  if (typeof jQuery === 'undefined') {
+    setTimeout(waitForJQueryModal, 50);
+    return;
+  }
+
+  var $ = jQuery;
+
+  $(document).ready(function() {
+    function applyModalQrFieldsFromDocData(data) {
+      if (!data || data.status !== 'success') return;
+      if (!$('#modalQrPlacement').length) return;
+      var pl = (data.qr_placement || '').trim();
+      var $sel = $('#modalQrPlacement');
+      if (pl && $sel.find('option[value="' + pl + '"]').length) {
+        $sel.val(pl);
+      } else {
+        $sel.val('TOP_RIGHT');
+      }
+      $('#modalEmbedQr').prop('checked', !!data.qr_embedded);
+    }
+
+    $('#docDetailsModal').on('shown.bs.modal', function() {
+      var id = window.currentDocId;
+      if (!id) return;
+      fetch('/document/' + id + '/data/')
+        .then(function(r) { return r.json(); })
+        .then(applyModalQrFieldsFromDocData)
+        .catch(function() {});
+    });
+
+    $('#modalCreatorCloseBtn').on('click', function() {
+      var id = window.currentDocId;
+      if (!id) {
+        alert('No document selected.');
+        return;
+      }
+      if (!confirm('Close this document workflow for all recipients? This cannot be undone.')) {
+        return;
+      }
+      var btn = $(this);
+      var original = btn.html();
+      btn.html('<i class="fa fa-spinner fa-spin mr-1"></i> Closing…').prop('disabled', true);
+      var formData = new FormData();
+      formData.append('document_ids[]', id);
+      formData.append('csrfmiddlewaretoken', '{{ csrf_token }}');
+      fetch('/close-document/', {
+        method: 'POST',
+        body: formData,
+        credentials: 'same-origin'
+      })
+        .then(function(r) { return r.json().then(function(data) { return { ok: r.ok, data: data }; }); })
+        .then(function(result) {
+          btn.html(original).prop('disabled', false);
+          if (result.ok && result.data.status === 'success') {
+            alert(result.data.message || 'Workflow closed.');
+            window.location.reload();
+          } else {
+            alert((result.data && result.data.message) || 'Failed to close workflow.');
+          }
+        })
+        .catch(function() {
+          btn.html(original).prop('disabled', false);
+          alert('Failed to close workflow.');
+        });
+    });
+
+    if ($('#docActionForm').length) {
+    $('#docActionForm').on('submit', function(e) {
+    e.preventDefault();
+
+    const form = $(this);
+    const submitBtn = form.find('button[type="submit"]');
+    const originalBtnHtml = submitBtn.html();
+
+    
+    // Show loading state
+    submitBtn.html('<i class="fa fa-spinner fa-spin mr-2"></i> Processing...').prop('disabled', true);
+    
+    // Create FormData for file upload
+    const formData = new FormData(this);
+    
+    // Submit form with AJAX
+    ;
+    ;
+    
+    $.ajax({
+      url: form.attr('action'),
+      type: 'POST',
+      data: formData,
+      processData: false,
+      contentType: false,
+      beforeSend: function() {
+        ;
+      },
+      success: function(response) {
+        ;
+        if (response.status === 'success') {
+          alert(response.message || 'Action added successfully!');
+          
+          // Check if files were uploaded BEFORE resetting form
+          const fileInput = document.getElementById('modal-file-upload');
+          const filesWereUploaded = fileInput && fileInput.files.length > 0;
+          ;
+          
+          // Reset form FIRST
+          form[0].reset();
+          
+          // Reset file input label
+          $('#uploadNote').text('Max. size: 5MB');
+          
+          // THEN refresh preview if files were uploaded
+          if (filesWereUploaded) {
+            ;
+            // Add a longer delay to ensure backend has saved the file and it's available
+            setTimeout(function() {
+              ;
+              refreshFilePreview();
+            }, 1500);
+          } else {
+            ;
+          }
+          
+          // Reload the actions timeline
+          // Use window.currentDocId to ensure we access the global variable
+          if (window.currentDocId) {
+            fetch(`/document/${window.currentDocId}/actions/`)
+              .then(response => response.json())
+              .then(data => {
+                const timeline = document.getElementById('modal-actions-timeline');
+                timeline.innerHTML = '';
+                if (data.actions && data.actions.length > 0) {
+                  data.actions.forEach(action => {
+                    let iconClass = 'fa fa-info-circle';
+                    let actionClass = 'doc-modal-timeline-item';
+                    
+                    // Add icons and styling based on action type
+                    if (action.type === 'creation') {
+                      iconClass = 'fa fa-plus-circle text-success';
+                    } else if (action.type === 'action') {
+                      iconClass = 'fa fa-edit text-primary';
+                    } else if (action.type === 'recipient_remarks') {
+                      iconClass = 'fa fa-comment text-info';
+                    }
+                    
+                    const actionHtml = `
+                      <div class="${actionClass}">
+                        <div class="doc-modal-timeline-label">
+                          <i class="${iconClass} mr-2"></i>${action.action}
+                        </div>
+                        <div class="doc-modal-timeline-meta">By: ${action.performed_by} - ${new Date(action.timestamp).toLocaleString()}</div>
+                      </div>
+                    `;
+                    timeline.innerHTML += actionHtml;
+                  });
+                } else {
+                  timeline.innerHTML = '<div class="text-muted">No actions recorded yet</div>';
+                }
+              })
+              .catch(error => {
+                console.error('Error loading actions:', error);
+                const timeline = document.getElementById('modal-actions-timeline');
+                timeline.innerHTML = '<div class="text-danger">Error loading actions. Please try again.</div>';
+              });
+          } else {
+            console.warn('[WARNING] currentDocId not set, cannot reload actions timeline');
+          }
+        } else {
+          alert('Error: ' + (response.message || 'Failed to add action.'));
+        }
+      },
+      error: function(xhr, status, error) {
+        console.error('[UPLOAD] Error - Status:', status, 'Error:', error);
+        console.error('[UPLOAD] Response:', xhr.responseText);
+        console.error('[UPLOAD] Status code:', xhr.status);
+        alert('Error: ' + (xhr.responseJSON?.message || error || 'Failed to add action.'));
+      },
+      complete: function() {
+        // Reset button
+        submitBtn.html(originalBtnHtml).prop('disabled', false);
+      }
+    });
+  });
+
+  // Handle file input change in document modal
+  $('#modal-file-upload').on('change', function() {
+    const fileCount = this.files.length;
+    const uploadNote = $('#uploadNote');
+    if (fileCount > 0) {
+      uploadNote.text(fileCount + ' file(s) selected');
+    } else {
+      uploadNote.text('Max. size: 5MB');
+    }
+  });
+    } // end if #docActionForm exists
+
+  // Function to refresh file preview after upload
+  window.refreshFilePreview = function() {
+    // Use window.currentDocId to ensure we access the global variable
+    if (window.currentDocId) {
+      ;
+      // Fetch updated document data
+      fetch(`/document/${window.currentDocId}/data/`)
+        .then(response => response.json())
+        .then(data => {
+          ;
+          applyModalQrFieldsFromDocData(data);
+          if (data.status === 'success' && data.file_url && data.file_url !== '#') {
+            ;
+            const fileLink = document.getElementById('modal-file-link');
+            const absoluteUrl = data.file_url.startsWith('http') ? data.file_url : (window.location.origin + data.file_url);
+            const downloadUrl = (data.download_url && data.download_url !== '#')
+              ? (data.download_url.startsWith('http') ? data.download_url : (window.location.origin + data.download_url))
+              : (absoluteUrl + (absoluteUrl.indexOf('?') >= 0 ? '&' : '?') + 'download=1');
+            fileLink.href = absoluteUrl;
+            fileLink.style.display = '';
+
+            const preview = document.getElementById('modal-file-preview');
+            const nameForType = (data.file_name || data.file_url || '').split('?')[0].toLowerCase();
+            const isPDF = nameForType.endsWith('.pdf');
+            const isImage = /\.(jpg|jpeg|png|gif|bmp|webp)$/i.test(nameForType);
+            ;
+
+            if (isPDF) {
+              const iframeId = 'pdf-preview-' + Date.now();
+              const sep = absoluteUrl.indexOf('?') >= 0 ? '&' : '?';
+              const urlWithCacheBuster = absoluteUrl + sep + 't=' + Date.now();
+
+              const showFallback = function() {
+                preview.innerHTML = `
+                  <div style="text-align:center;padding:2rem;">
+                    <p style="color:#6c757d;margin-bottom:1rem;">Inline PDF preview unavailable in this browser.</p>
+                    <a href="${absoluteUrl}" target="_blank" class="btn btn-primary btn-sm mr-2">
+                      <i class="fa fa-external-link mr-1"></i>Open file
+                    </a>
+                    <a href="${downloadUrl}" class="btn btn-outline-secondary btn-sm">
+                      <i class="fa fa-download mr-1"></i>Download
+                    </a>
+                  </div>
+                `;
+              };
+
+              const iframe = document.createElement('iframe');
+              iframe.id = iframeId;
+              iframe.src = urlWithCacheBuster + '#view=FitH';
+              iframe.style.width = '100%';
+              iframe.style.height = '100%';
+              iframe.style.border = 'none';
+              iframe.style.minHeight = '500px';
+              iframe.setAttribute('title', 'Document PDF preview');
+
+              let switchedToFallback = false;
+              iframe.onerror = function() {
+                if (!switchedToFallback) {
+                  switchedToFallback = true;
+                  showFallback();
+                }
+              };
+
+              preview.innerHTML = '';
+              preview.appendChild(iframe);
+
+              setTimeout(function() {
+                const loadedIframe = document.getElementById(iframeId);
+                if (loadedIframe && !switchedToFallback) {
+                  const rect = loadedIframe.getBoundingClientRect();
+                  if (!(rect.width > 0 && rect.height > 0)) {
+                    switchedToFallback = true;
+                    showFallback();
+                  }
+                }
+              }, 5000);
+            } else if (isImage) {
+              preview.innerHTML = `<img src="${absoluteUrl}" alt="Document preview" style="max-width:100%;max-height:100%;object-fit:contain;" onerror="this.onerror=null; this.parentElement.innerHTML='<div style=\\'text-align:center;padding:2rem;\\'><p style=\\'color:#6c757d;\\'>Unable to load image preview.</p><a href=\\'${downloadUrl}\\' class=\\'btn btn-primary mt-2\\'><i class=\\'fa fa-download mr-1\\'></i>Download File</a></div>'">`;
+            } else {
+              preview.innerHTML = `
+                <div style="text-align:center;padding:2rem;">
+                  <i class="fa fa-file-o" style="font-size:3rem;color:#6c757d;margin-bottom:1rem;"></i>
+                  <p style="color:#6c757d;margin:0;">File: ${data.file_name || 'Document'}</p>
+                  <a href="${downloadUrl}" class="btn btn-primary mt-2">
+                    <i class="fa fa-download mr-1"></i>Download File
+                  </a>
+                </div>
+              `;
+            }
+          }
+        })
+        .catch(error => {
+          console.error('Error refreshing file preview:', error);
+        });
+    }
+  };
+
+  // Function to handle workflow-based upload restrictions
+  window.updateUploadRestrictions = function(workflowType) {
+    if (!$('#docActionForm').length) return;
+    const uploadLabel = $('#uploadLabel');
+    const uploadInput = $('#modal-file-upload');
+    const workflowMessage = $('#workflowMessage');
+    const workflowMessageText = $('#workflowMessageText');
+    const uploadNote = $('#uploadNote');
+    
+    ;
+    
+    // Store workflow type
+    $('#modalWorkflowType').val(workflowType);
+    
+    // ALL WORKFLOWS NOW SUPPORT FILE UPLOADS
+    // Sequential: Users in chain can upload revised versions
+    // Collaborative: Multiple users can upload revisions
+    // Parallel: Each recipient works with their own copy
+    
+    // Enable upload for ALL workflow types
+    uploadLabel.removeClass('disabled').css({
+      'cursor': 'pointer',
+      'opacity': '1',
+      'background-color': '',
+      'color': ''
+    });
+    uploadInput.prop('disabled', false);
+    
+    // Show workflow-specific message
+    if (workflowType === 'SEQUENTIAL') {
+      workflowMessage.show();
+      workflowMessageText.html('<i class="fa fa-info-circle mr-1"></i>Sequential workflow: Upload revised documents as they move through the approval chain.');
+    } else if (workflowType === 'COLLABORATIVE') {
+      workflowMessage.show();
+      workflowMessageText.html('<i class="fa fa-users mr-1"></i>Collaborative workflow: All collaborators can upload revised versions.');
+    } else if (workflowType === 'PARALLEL') {
+      workflowMessage.show();
+      workflowMessageText.html('<i class="fa fa-files-o mr-1"></i>Parallel workflow: Each recipient can upload their own revised copy.');
+    } else {
+      workflowMessage.hide();
+    }
+    
+    uploadNote.text('Max. size: 5MB').show();
+    ;
+  };
+
+    // ---------- PDF signature: draw / upload / drag / resize ----------
+    (function initDocSignature() {
+      if (!$('#docModalSignSection').length) return;
+
+      var csrf = $('meta[name="csrf-token"]').attr('content') || '{{ csrf_token }}';
+      var pad = document.getElementById('signPad');
+      var ctx = pad ? pad.getContext('2d') : null;
+      var drawing = false;
+      var hasDrawn = false;
+      var uploadedDataUrl = null;
+      var savedSignatureUrl = '';
+      var placeMode = false;
+      var stampState = { x: 0.12, y: 0.72, width: 0.36 };
+      var signerName = '';
+      var signerDate = '';
+      var pageCount = 1;
+      var currentPage = 1;
+
+      function setStatus(msg, isError) {
+        var el = $('#signStatusMsg');
+        el.text(msg || '');
+        el.toggleClass('text-danger', !!isError);
+        el.toggleClass('text-muted', !isError);
+      }
+
+      function todayLabel() {
+        try {
+          return new Date().toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' });
+        } catch (e) {
+          return new Date().toDateString();
+        }
+      }
+
+      function updateAutoMeta() {
+        $('#signSignerNameDisplay').text(signerName || '—');
+        $('#signDateDisplay').text(signerDate || todayLabel());
+      }
+
+      function syncPageUi() {
+        currentPage = Math.max(1, Math.min(pageCount, parseInt(currentPage, 10) || 1));
+        $('#signPageSelect').val(String(currentPage));
+        $('#signPageLabel').text(currentPage + ' / ' + pageCount);
+        $('#signPagePrev').prop('disabled', currentPage <= 1);
+        $('#signPageNext').prop('disabled', currentPage >= pageCount);
+      }
+
+      function setPage(page, reloadIfPlacing) {
+        currentPage = page;
+        syncPageUi();
+        if (reloadIfPlacing && placeMode && window.currentDocId) {
+          var img = document.getElementById('signPlacePageImg');
+          if (!img) return;
+          setStatus('Loading page…');
+          img.onload = function() { setStatus('Drag to move, use the handle or Size slider to resize, then Apply.'); };
+          img.onerror = function() { setStatus('Could not load page preview.', true); };
+          img.src = '/document/' + window.currentDocId + '/page-preview/?page=' + encodeURIComponent(currentPage) + '&t=' + Date.now();
+        }
+      }
+
+      function clearPad() {
+        if (!ctx || !pad) return;
+        ctx.clearRect(0, 0, pad.width, pad.height);
+        ctx.strokeStyle = '#1a202c';
+        ctx.lineWidth = 2;
+        ctx.lineCap = 'round';
+        ctx.lineJoin = 'round';
+        hasDrawn = false;
+      }
+
+      function padPos(e) {
+        var rect = pad.getBoundingClientRect();
+        var src = e.touches && e.touches[0] ? e.touches[0] : e;
+        return {
+          x: (src.clientX - rect.left) * (pad.width / rect.width),
+          y: (src.clientY - rect.top) * (pad.height / rect.height)
+        };
+      }
+
+      if (pad && ctx) {
+        clearPad();
+        function startDraw(e) {
+          e.preventDefault();
+          drawing = true;
+          var p = padPos(e);
+          ctx.beginPath();
+          ctx.moveTo(p.x, p.y);
+        }
+        function moveDraw(e) {
+          if (!drawing) return;
+          e.preventDefault();
+          var p = padPos(e);
+          ctx.lineTo(p.x, p.y);
+          ctx.stroke();
+          hasDrawn = true;
+        }
+        function endDraw(e) {
+          if (!drawing) return;
+          e.preventDefault();
+          drawing = false;
+        }
+        pad.addEventListener('mousedown', startDraw);
+        pad.addEventListener('mousemove', moveDraw);
+        pad.addEventListener('mouseup', endDraw);
+        pad.addEventListener('mouseleave', endDraw);
+        pad.addEventListener('touchstart', startDraw, { passive: false });
+        pad.addEventListener('touchmove', moveDraw, { passive: false });
+        pad.addEventListener('touchend', endDraw);
+      }
+
+      $('#signPadClear').on('click', clearPad);
+
+      var activeSource = 'draw';
+
+      function showSource(mode) {
+        activeSource = mode || 'draw';
+        $('#signDrawWrap').toggleClass('d-none', activeSource !== 'draw');
+        $('#signUploadWrap').toggleClass('d-none', activeSource !== 'upload');
+        $('#signSavedWrap').toggleClass('d-none', activeSource !== 'saved');
+        $('#signPadClear').toggleClass('d-none', activeSource !== 'draw');
+        $('#signUploadPick').toggleClass('d-none', activeSource !== 'upload');
+        $('#signSourceActions').toggleClass('d-none', activeSource === 'saved');
+        $('#signSourceSwitch .sign-source-option').each(function() {
+          var on = $(this).attr('data-source') === activeSource;
+          $(this).toggleClass('active', on).attr('aria-pressed', on ? 'true' : 'false');
+        });
+      }
+
+      $('#signSourceSwitch').on('click', '.sign-source-option', function() {
+        showSource($(this).attr('data-source'));
+      });
+
+      $('#signUploadPick').on('click', function() {
+        $('#signUploadInput').trigger('click');
+      });
+
+      $('#signUploadInput').on('change', function() {
+        var file = this.files && this.files[0];
+        if (!file) return;
+        if (file.size > 2 * 1024 * 1024) {
+          setStatus('Image must be 2MB or smaller.', true);
+          this.value = '';
+          return;
+        }
+        var reader = new FileReader();
+        reader.onload = function(ev) {
+          uploadedDataUrl = ev.target.result;
+          $('#signUploadPreview').attr('src', uploadedDataUrl);
+          $('#signUploadPreviewWrap').removeClass('d-none');
+          $('#signUploadName').text(file.name);
+          setStatus('');
+        };
+        reader.readAsDataURL(file);
+      });
+
+      $('#signUploadClear').on('click', function() {
+        uploadedDataUrl = null;
+        $('#signUploadInput').val('');
+        $('#signUploadPreviewWrap').addClass('d-none');
+        $('#signUploadName').text('PNG, JPG, or WebP · max 2MB');
+      });
+
+      function currentSource() {
+        return activeSource || 'draw';
+      }
+
+      function getSignatureDataUrl() {
+        var mode = currentSource();
+        if (mode === 'draw') {
+          if (!hasDrawn) return null;
+          return pad.toDataURL('image/png');
+        }
+        if (mode === 'upload') return uploadedDataUrl;
+        if (mode === 'saved') {
+          var src = $('#signSavedPreview').attr('src');
+          return src || null;
+        }
+        return null;
+      }
+
+      function cropInkDataUrl(src) {
+        return new Promise(function(resolve) {
+          if (!src) return resolve(src);
+          var img = new Image();
+          img.crossOrigin = 'anonymous';
+          img.onload = function() {
+            var w = img.naturalWidth || img.width;
+            var h = img.naturalHeight || img.height;
+            if (!w || !h) return resolve(src);
+            var c = document.createElement('canvas');
+            c.width = w;
+            c.height = h;
+            var ctx = c.getContext('2d');
+            ctx.drawImage(img, 0, 0);
+            var data = ctx.getImageData(0, 0, w, h);
+            var d = data.data;
+            var minX = w, minY = h, maxX = -1, maxY = -1;
+            for (var i = 0; i < d.length; i += 4) {
+              var r = d[i], g = d[i + 1], b = d[i + 2], a = d[i + 3];
+              if (a < 18) continue;
+              if (r > 246 && g > 246 && b > 246) {
+                d[i + 3] = 0;
+                continue;
+              }
+              var p = i / 4;
+              var x = p % w;
+              var y = (p / w) | 0;
+              if (x < minX) minX = x;
+              if (y < minY) minY = y;
+              if (x > maxX) maxX = x;
+              if (y > maxY) maxY = y;
+            }
+            ctx.putImageData(data, 0, 0);
+            if (maxX < 0) return resolve(src);
+            var padPx = Math.max(2, Math.round(Math.max(w, h) * 0.03));
+            minX = Math.max(0, minX - padPx);
+            minY = Math.max(0, minY - padPx);
+            maxX = Math.min(w - 1, maxX + padPx);
+            maxY = Math.min(h - 1, maxY + padPx);
+            var cw = maxX - minX + 1;
+            var ch = maxY - minY + 1;
+            var out = document.createElement('canvas');
+            out.width = cw;
+            out.height = ch;
+            out.getContext('2d').drawImage(c, minX, minY, cw, ch, 0, 0, cw, ch);
+            resolve(out.toDataURL('image/png'));
+          };
+          img.onerror = function() { resolve(src); };
+          img.src = src;
+        });
+      }
+
+      function loadSignMeta() {
+        var id = resolveDocId();
+        if (id) window.currentDocId = id;
+        if (!id) return;
+        signerDate = todayLabel();
+        updateAutoMeta();
+        stampState.width = parseFloat($('#signSizeSlider').val() || 36) / 100;
+        setStatus('Loading…');
+        fetch('/document/' + id + '/sign-meta/', { credentials: 'same-origin' })
+          .then(function(r) { return r.json().then(function(d) { return { ok: r.ok, data: d }; }); })
+          .then(function(res) {
+            if (!res.ok || res.data.status !== 'success') {
+              $('#docSignControls').addClass('d-none');
+              $('#docSignPdfHint').addClass('d-none');
+              $('#docSignNotPdf').removeClass('d-none').text((res.data && res.data.message) || 'Signing unavailable.');
+              setStatus('');
+              return;
+            }
+            $('#docSignControls').removeClass('d-none');
+            $('#docSignPdfHint').removeClass('d-none');
+            $('#docSignNotPdf').addClass('d-none');
+            signerName = res.data.signer_name || '';
+            signerDate = todayLabel();
+            updateAutoMeta();
+            pageCount = res.data.page_count || 1;
+            currentPage = res.data.default_page || pageCount;
+            syncPageUi();
+            if (res.data.default_width) {
+              stampState.width = res.data.default_width;
+              $('#signSizeSlider').val(Math.round(stampState.width * 100));
+            }
+            savedSignatureUrl = res.data.saved_signature_url || '';
+            if (res.data.has_saved_signature && savedSignatureUrl) {
+              $('#signSourceSavedBtn').removeClass('d-none');
+              $('#signSavedPreview').attr('src', savedSignatureUrl + '?t=' + Date.now());
+              showSource('saved');
+            } else {
+              $('#signSourceSavedBtn').addClass('d-none');
+              showSource('draw');
+            }
+            setStatus('');
+          })
+          .catch(function() {
+            setStatus('Could not load signing info.', true);
+          });
+      }
+
+      $('#docDetailsModal').on('shown.bs.modal', function() {
+        if ($('#docModalSignSection').length) loadSignMeta();
+      });
+
+      $('#docDetailsModal').on('hidden.bs.modal', function() {
+        exitPlaceMode(false);
+      });
+
+      function exitPlaceMode(restorePreview) {
+        placeMode = false;
+        $('#signApplyBtn, #signCancelPlaceBtn').addClass('d-none');
+        $('#signPlaceBtn').removeClass('d-none');
+        if (restorePreview && window.currentDocId && typeof window.refreshFilePreview === 'function') {
+          window.refreshFilePreview();
+        }
+      }
+
+      function adobeDateParts() {
+        var d = new Date();
+        var pad = function(n) {
+          n = String(n);
+          return n.length >= 2 ? n : ('0' + n);
+        };
+        var dateLine = 'Date: ' + d.getFullYear() + '.' + pad(d.getMonth() + 1) + '.' + pad(d.getDate());
+        var offsetMin = -d.getTimezoneOffset();
+        var sign = offsetMin >= 0 ? '+' : '-';
+        var abs = Math.abs(offsetMin);
+        var oh = Math.floor(abs / 60);
+        var om = abs % 60;
+        var timeLine = pad(d.getHours()) + ':' + pad(d.getMinutes()) + ':' + pad(d.getSeconds()) +
+          ' ' + sign + pad(oh) + '\'' + pad(om) + '\'';
+        return { dateLine: dateLine, timeLine: timeLine };
+      }
+
+      function buildStampDom(imgSrc) {
+        var stage = document.createElement('div');
+        stage.className = 'sign-place-stage';
+        stage.id = 'signPlaceStage';
+        stage.innerHTML =
+          '<div class="sign-place-page-wrap" id="signPlacePageWrap">' +
+            '<img class="sign-place-page" id="signPlacePageImg" alt="Page preview" draggable="false" />' +
+            '<div class="sign-stamp" id="signStamp" style="left:12%;top:72%;width:36%;">' +
+              '<img class="sign-stamp__img" id="signStampImg" alt="Signature" draggable="false" />' +
+              '<div class="sign-stamp__meta">' +
+                '<div class="sign-stamp__line">Digitally signed by</div>' +
+                '<div class="sign-stamp__name"></div>' +
+                '<div class="sign-stamp__date"></div>' +
+                '<div class="sign-stamp__time"></div>' +
+              '</div>' +
+              '<div class="sign-stamp__handle" id="signStampHandle" title="Resize"></div>' +
+            '</div>' +
+          '</div>';
+        var stampImg = stage.querySelector('#signStampImg');
+        if (stampImg && imgSrc) stampImg.src = imgSrc;
+        return stage;
+      }
+
+      function captureStampPlacement() {
+        var stamp = document.getElementById('signStamp');
+        var pageImg = document.getElementById('signPlacePageImg');
+        if (!stamp || !pageImg) {
+          return {
+            x: stampState.x,
+            y: stampState.y,
+            width: stampState.width,
+            height: null
+          };
+        }
+        var s = stamp.getBoundingClientRect();
+        var p = pageImg.getBoundingClientRect();
+        if (p.width < 1 || p.height < 1) {
+          return {
+            x: stampState.x,
+            y: stampState.y,
+            width: stampState.width,
+            height: null
+          };
+        }
+        return {
+          x: Math.max(0, Math.min(1, (s.left - p.left) / p.width)),
+          y: Math.max(0, Math.min(1, (s.top - p.top) / p.height)),
+          width: Math.max(0.05, Math.min(0.95, s.width / p.width)),
+          height: Math.max(0.02, Math.min(0.95, s.height / p.height))
+        };
+      }
+
+      function ensureImageLoaded(img) {
+        return new Promise(function(resolve, reject) {
+          if (!img) return reject(new Error('Missing stamp image'));
+          if (img.complete && img.naturalWidth > 0) return resolve(img);
+          var onLoad = function() {
+            cleanup();
+            resolve(img);
+          };
+          var onErr = function() {
+            cleanup();
+            reject(new Error('Stamp image failed to load'));
+          };
+          var cleanup = function() {
+            img.removeEventListener('load', onLoad);
+            img.removeEventListener('error', onErr);
+          };
+          img.addEventListener('load', onLoad);
+          img.addEventListener('error', onErr);
+        });
+      }
+
+      function rasterizeVisibleStamp() {
+        var stamp = document.getElementById('signStamp');
+        var ink = document.getElementById('signStampImg');
+        var meta = stamp ? stamp.querySelector('.sign-stamp__meta') : null;
+        if (!stamp || !ink) {
+          return Promise.reject(new Error('Stamp not ready'));
+        }
+        return ensureImageLoaded(ink).then(function() {
+          var s = stamp.getBoundingClientRect();
+          var scale = Math.min(4, Math.max(2, window.devicePixelRatio || 2));
+          var W = Math.max(2, Math.round(s.width * scale));
+          var H = Math.max(2, Math.round(s.height * scale));
+          var canvas = document.createElement('canvas');
+          canvas.width = W;
+          canvas.height = H;
+          var ctx = canvas.getContext('2d');
+          ctx.clearRect(0, 0, W, H);
+
+          var inkR = ink.getBoundingClientRect();
+          var ox = (inkR.left - s.left) * scale;
+          var oy = (inkR.top - s.top) * scale;
+          var iw = Math.max(1, inkR.width * scale);
+          var ih = Math.max(1, inkR.height * scale);
+          ctx.drawImage(ink, ox, oy, iw, ih);
+
+          if (meta) {
+            var metaR = meta.getBoundingClientRect();
+            var tx = (metaR.left - s.left) * scale;
+            var ty = (metaR.top - s.top) * scale;
+            var styleSize = window.getComputedStyle(meta).fontSize || '10px';
+            var px = parseFloat(styleSize) || 10;
+            var fontSize = Math.max(8, Math.round(px * scale));
+            ctx.fillStyle = '#111111';
+            ctx.font = fontSize + 'px Helvetica, Arial, sans-serif';
+            ctx.textBaseline = 'top';
+            var lineH = fontSize * 1.22;
+            var lines = [
+              'Digitally signed by',
+              ($('#signStamp .sign-stamp__name').text() || signerName || 'Signed'),
+              $('#signStamp .sign-stamp__date').text() || '',
+              $('#signStamp .sign-stamp__time').text() || ''
+            ];
+            for (var i = 0; i < lines.length; i++) {
+              if (!lines[i]) continue;
+              ctx.fillText(lines[i], tx, ty + i * lineH);
+            }
+          }
+
+          var pixels = ctx.getImageData(0, 0, W, H);
+          var pd = pixels.data;
+          var minX = W, minY = H, maxX = -1, maxY = -1;
+          for (var pi = 0; pi < pd.length; pi += 4) {
+            if (pd[pi + 3] < 18) continue;
+            if (pd[pi] > 246 && pd[pi + 1] > 246 && pd[pi + 2] > 246) {
+              pd[pi + 3] = 0;
+              continue;
+            }
+            var idx = pi / 4;
+            var pxX = idx % W;
+            var pxY = (idx / W) | 0;
+            if (pxX < minX) minX = pxX;
+            if (pxY < minY) minY = pxY;
+            if (pxX > maxX) maxX = pxX;
+            if (pxY > maxY) maxY = pxY;
+          }
+          ctx.putImageData(pixels, 0, 0);
+          if (maxX < 0) {
+            return {
+              dataUrl: canvas.toDataURL('image/png'),
+              left: 0,
+              top: 0,
+              width: s.width,
+              height: s.height
+            };
+          }
+          var margin = 2;
+          minX = Math.max(0, minX - margin);
+          minY = Math.max(0, minY - margin);
+          maxX = Math.min(W - 1, maxX + margin);
+          maxY = Math.min(H - 1, maxY + margin);
+          var cw = maxX - minX + 1;
+          var ch = maxY - minY + 1;
+          var cropped = document.createElement('canvas');
+          cropped.width = cw;
+          cropped.height = ch;
+          cropped.getContext('2d').drawImage(canvas, minX, minY, cw, ch, 0, 0, cw, ch);
+          return {
+            dataUrl: cropped.toDataURL('image/png'),
+            left: minX / scale,
+            top: minY / scale,
+            width: cw / scale,
+            height: ch / scale
+          };
+        });
+      }
+
+      function applyStampDom() {
+        var $stamp = $('#signStamp');
+        if (!$stamp.length) return;
+        $stamp.css({
+          left: (stampState.x * 100) + '%',
+          top: (stampState.y * 100) + '%',
+          width: (stampState.width * 100) + '%'
+        });
+        var parts = adobeDateParts();
+        $stamp.find('.sign-stamp__name').text(signerName || 'Signed');
+        $stamp.find('.sign-stamp__date').text(parts.dateLine);
+        $stamp.find('.sign-stamp__time').text(parts.timeLine);
+      }
+
+      function bindStampInteractions() {
+        var stamp = document.getElementById('signStamp');
+        var wrap = document.getElementById('signPlacePageWrap');
+        var handle = document.getElementById('signStampHandle');
+        if (!stamp || !wrap) return;
+
+        var mode = null;
+        var startX = 0, startY = 0, orig = {};
+
+        function point(e) {
+          var src = e.touches && e.touches[0] ? e.touches[0] : e;
+          var rect = wrap.getBoundingClientRect();
+          return {
+            x: (src.clientX - rect.left) / rect.width,
+            y: (src.clientY - rect.top) / rect.height
+          };
+        }
+
+        function onMove(e) {
+          if (!mode) return;
+          e.preventDefault();
+          var p = point(e);
+          if (mode === 'move') {
+            var dx = p.x - startX;
+            var dy = p.y - startY;
+            stampState.x = Math.max(0, Math.min(0.92, orig.x + dx));
+            stampState.y = Math.max(0, Math.min(0.92, orig.y + dy));
+          } else if (mode === 'resize') {
+            var w = Math.max(0.12, Math.min(0.7, p.x - stampState.x));
+            stampState.width = w;
+            $('#signSizeSlider').val(Math.round(w * 100));
+          }
+          applyStampDom();
+        }
+
+        function onUp() {
+          mode = null;
+          window.removeEventListener('pointermove', onMove, true);
+          window.removeEventListener('pointerup', onUp, true);
+          window.removeEventListener('pointercancel', onUp, true);
+        }
+
+        stamp.addEventListener('pointerdown', function(e) {
+          if (e.target === handle) return;
+          e.preventDefault();
+          mode = 'move';
+          var p = point(e);
+          startX = p.x;
+          startY = p.y;
+          orig = { x: stampState.x, y: stampState.y };
+          window.addEventListener('pointermove', onMove, true);
+          window.addEventListener('pointerup', onUp, true);
+          window.addEventListener('pointercancel', onUp, true);
+        });
+
+        if (handle) {
+          handle.addEventListener('pointerdown', function(e) {
+            e.preventDefault();
+            e.stopPropagation();
+            mode = 'resize';
+            window.addEventListener('pointermove', onMove, true);
+            window.addEventListener('pointerup', onUp, true);
+            window.addEventListener('pointercancel', onUp, true);
+          });
+        }
+      }
+
+      $('#signPagePrev').on('click', function() {
+        if (currentPage <= 1) return;
+        setPage(currentPage - 1, true);
+      });
+      $('#signPageNext').on('click', function() {
+        if (currentPage >= pageCount) return;
+        setPage(currentPage + 1, true);
+      });
+
+      $('#signSizeSlider').on('input change', function() {
+        stampState.width = Math.max(0.12, Math.min(0.7, parseFloat(this.value) / 100));
+        applyStampDom();
+      });
+
+      function resolveDocId() {
+        return window.currentDocId || $('#modalDocumentId').val() || null;
+      }
+
+      $('#signPlaceBtn').on('click', function() {
+        var id = resolveDocId();
+        if (id) window.currentDocId = id;
+        if (!id) {
+          setStatus('Open a document first.', true);
+          return;
+        }
+        var rawUrl = getSignatureDataUrl();
+        if (!rawUrl) {
+          setStatus('Draw, upload, or select a saved signature first.', true);
+          return;
+        }
+        var page = $('#signPageSelect').val() || String(currentPage) || '1';
+        stampState.width = Math.max(0.12, Math.min(0.7, parseFloat($('#signSizeSlider').val() || 36) / 100));
+        setStatus('Loading page…');
+
+        var preview = document.getElementById('modal-file-preview');
+        if (!preview) {
+          setStatus('Preview panel not found.', true);
+          return;
+        }
+
+        cropInkDataUrl(rawUrl).then(function(dataUrl) {
+        var stage = buildStampDom(dataUrl || rawUrl);
+        preview.innerHTML = '';
+        preview.appendChild(stage);
+        var img = document.getElementById('signPlacePageImg');
+        if (!img) {
+          setStatus('Could not start page placement.', true);
+          return;
+        }
+
+        function enterPlaceMode() {
+          placeMode = true;
+          applyStampDom();
+          bindStampInteractions();
+          $('#signPlaceBtn').addClass('d-none');
+          $('#signApplyBtn, #signCancelPlaceBtn').removeClass('d-none');
+          setStatus('Drag to move, use the handle or Size slider to resize, then Apply.');
+        }
+
+        function failPlace(msg) {
+          setStatus(msg || 'Could not load page preview.', true);
+          placeMode = false;
+          $('#signApplyBtn, #signCancelPlaceBtn').addClass('d-none');
+          $('#signPlaceBtn').removeClass('d-none');
+        }
+
+        fetch('/document/' + id + '/page-preview/?page=' + encodeURIComponent(page) + '&t=' + Date.now(), {
+          credentials: 'same-origin'
+        }).then(function(r) {
+          if (!r.ok) {
+            return r.text().then(function(t) {
+              throw new Error((t && t.slice(0, 120)) || ('Page preview failed (' + r.status + ')'));
+            });
+          }
+          return r.blob();
+        }).then(function(blob) {
+          if (!blob || !(blob.type || '').match(/^image\//) && blob.size < 32) {
+            // Some servers omit type; still try if we got bytes
+            if (!blob || blob.size < 32) throw new Error('Page preview was empty.');
+          }
+          var objUrl = URL.createObjectURL(blob);
+          img.onload = function() {
+            try { URL.revokeObjectURL(objUrl); } catch (e) {}
+            enterPlaceMode();
+          };
+          img.onerror = function() {
+            try { URL.revokeObjectURL(objUrl); } catch (e) {}
+            failPlace('Could not display page preview.');
+          };
+          img.src = objUrl;
+        }).catch(function(err) {
+          failPlace(err.message || 'Could not load page preview.');
+        });
+        });
+      });
+
+      $('#signCancelPlaceBtn').on('click', function() {
+        exitPlaceMode(true);
+        setStatus('');
+      });
+
+      function dataUrlFromImageElement(imgEl) {
+        return new Promise(function(resolve, reject) {
+          if (!imgEl || !imgEl.src) return reject(new Error('No image'));
+          if (imgEl.src.indexOf('data:') === 0) return resolve(imgEl.src);
+          fetch(imgEl.src, { credentials: 'same-origin' })
+            .then(function(r) { return r.blob(); })
+            .then(function(blob) {
+              var reader = new FileReader();
+              reader.onload = function() { resolve(reader.result); };
+              reader.onerror = reject;
+              reader.readAsDataURL(blob);
+            })
+            .catch(reject);
+        });
+      }
+
+      $('#signApplyBtn').on('click', function() {
+        var id = resolveDocId();
+        if (id) window.currentDocId = id;
+        if (!id || !placeMode) return;
+        var btn = $(this);
+        btn.prop('disabled', true);
+        setStatus('Applying…');
+
+        var place = captureStampPlacement();
+        stampState.x = place.x;
+        stampState.y = place.y;
+        stampState.width = place.width;
+
+        rasterizeVisibleStamp().then(function(stamp) {
+          if (!stamp || !stamp.dataUrl) throw new Error('Could not capture stamp');
+          var pageImg = document.getElementById('signPlacePageImg');
+          var stampEl = document.getElementById('signStamp');
+          if (!pageImg || !stampEl) throw new Error('Could not measure stamp placement');
+          var pageBox = pageImg.getBoundingClientRect();
+          var stampBox = stampEl.getBoundingClientRect();
+          if (pageBox.width < 1 || pageBox.height < 1) throw new Error('Could not measure stamp placement');
+          var x = (stampBox.left - pageBox.left + stamp.left) / pageBox.width;
+          var y = (stampBox.top - pageBox.top + stamp.top) / pageBox.height;
+          var width = stamp.width / pageBox.width;
+          var height = stamp.height / pageBox.height;
+          stampState.x = x;
+          stampState.y = y;
+          stampState.width = width;
+          var fd = new FormData();
+          fd.append('csrfmiddlewaretoken', csrf);
+          fd.append('page', $('#signPageSelect').val() || '1');
+          fd.append('x', String(x));
+          fd.append('y', String(y));
+          fd.append('width', String(width));
+          fd.append('height', String(height));
+          fd.append('precomposed', '1');
+          fd.append('signature_data', stamp.dataUrl);
+
+          return fetch('/document/' + id + '/sign/', {
+            method: 'POST',
+            body: fd,
+            credentials: 'same-origin'
+          }).then(function(r) { return r.json().then(function(d) { return { ok: r.ok, data: d }; }); });
+        }).then(function(res) {
+          btn.prop('disabled', false);
+          if (!res.ok || res.data.status !== 'success') {
+            setStatus((res.data && res.data.message) || 'Failed to apply signature.', true);
+            return;
+          }
+          setStatus(res.data.message || 'Signature applied.');
+          exitPlaceMode(false);
+          setTimeout(function() {
+            if (typeof window.refreshFilePreview === 'function') window.refreshFilePreview();
+            if (window.currentDocId) {
+              fetch('/document/' + window.currentDocId + '/actions/')
+                .then(function(r) { return r.json(); })
+                .then(function(data) {
+                  var timeline = document.getElementById('modal-actions-timeline');
+                  if (!timeline || !data.actions) return;
+                  timeline.innerHTML = '';
+                  data.actions.forEach(function(action) {
+                    var item = document.createElement('div');
+                    item.className = 'doc-modal-timeline-item';
+                    item.innerHTML =
+                      '<div class="doc-modal-timeline-label"><i class="fa fa-circle mr-2" style="font-size:0.5em;vertical-align:middle;"></i>' +
+                      (action.action || '') + '</div>' +
+                      '<div class="doc-modal-timeline-meta">By: ' + (action.performed_by || '') +
+                      ' - ' + new Date(action.timestamp).toLocaleString() + '</div>';
+                    timeline.appendChild(item);
+                  });
+                });
+            }
+            loadSignMeta();
+          }, 400);
+        }).catch(function(err) {
+          btn.prop('disabled', false);
+          setStatus(err.message || 'Failed to apply signature.', true);
+        });
+      });
+    })();
+  }); // End $(document).ready
+
+  // Drag to resize details panel vs preview (horizontal on desktop, vertical on mobile)
+  (function initDocModalResizer() {
+    var STORAGE_W = 'dartDocModalLeftWidth';
+    var STORAGE_H = 'dartDocModalDetailsPct';
+    var MIN_LEFT = 220;
+    var MIN_RIGHT = 280;
+    var MIN_DETAILS_PCT = 20;
+    var MAX_DETAILS_PCT = 70;
+    var RESIZER_PX = 4;
+
+    function isStacked() {
+      return window.matchMedia('(max-width: 991px)').matches;
+    }
+
+    function applyStoredSizes() {
+      var body = document.querySelector('#docDetailsModal .doc-modal-body');
+      var left = document.querySelector('#docDetailsModal .doc-modal-left');
+      var resizer = document.querySelector('#docDetailsModal .doc-modal-resizer');
+      if (!body || !left || !resizer) return;
+
+      if (isStacked()) {
+        left.style.width = '';
+        left.style.minWidth = '';
+        left.style.height = '';
+        left.style.maxHeight = '';
+        var pct = parseFloat(localStorage.getItem(STORAGE_H) || '', 10);
+        if (isNaN(pct) || pct < MIN_DETAILS_PCT || pct > MAX_DETAILS_PCT) pct = 40;
+        body.style.setProperty('--doc-modal-details-size', pct + '%');
+        left.style.flex = '0 0 ' + pct + '%';
+        resizer.setAttribute('aria-orientation', 'horizontal');
+      } else {
+        left.style.height = '';
+        left.style.maxHeight = '';
+        body.style.removeProperty('--doc-modal-details-size');
+        var w = parseInt(localStorage.getItem(STORAGE_W) || '360', 10);
+        if (isNaN(w)) w = 360;
+        w = Math.max(MIN_LEFT, Math.min(w, 560));
+        body.style.setProperty('--doc-modal-left-size', w + 'px');
+        left.style.flex = '0 0 ' + w + 'px';
+        left.style.width = w + 'px';
+        resizer.setAttribute('aria-orientation', 'vertical');
+      }
+    }
+
+    function bindResizer() {
+      var body = document.querySelector('#docDetailsModal .doc-modal-body');
+      var left = document.querySelector('#docDetailsModal .doc-modal-left');
+      var resizer = document.querySelector('#docDetailsModal .doc-modal-resizer');
+      if (!body || !left || !resizer || resizer.dataset.bound === '1') return;
+      resizer.dataset.bound = '1';
+
+      var dragging = false;
+      var stacked = false;
+      var activePointerId = null;
+
+      function onMove(clientX, clientY) {
+        if (!dragging) return;
+        var rect = body.getBoundingClientRect();
+        if (!rect.height || !rect.width) return;
+
+        if (stacked) {
+          var y = clientY - rect.top;
+          var pct = (y / rect.height) * 100;
+          pct = Math.max(MIN_DETAILS_PCT, Math.min(MAX_DETAILS_PCT, pct));
+          body.style.setProperty('--doc-modal-details-size', pct + '%');
+          left.style.flex = '0 0 ' + pct + '%';
+          left.style.height = '';
+          left.style.maxHeight = '';
+          localStorage.setItem(STORAGE_H, String(Math.round(pct * 10) / 10));
+        } else {
+          var x = clientX - rect.left;
+          var maxLeft = rect.width - MIN_RIGHT - RESIZER_PX;
+          var w = Math.max(MIN_LEFT, Math.min(maxLeft, x));
+          body.style.setProperty('--doc-modal-left-size', w + 'px');
+          left.style.flex = '0 0 ' + w + 'px';
+          left.style.width = w + 'px';
+          localStorage.setItem(STORAGE_W, String(Math.round(w)));
+        }
+      }
+
+      function onWindowMove(e) {
+        if (!dragging) return;
+        if (activePointerId != null && e.pointerId !== activePointerId) return;
+        e.preventDefault();
+        onMove(e.clientX, e.clientY);
+      }
+
+      function stopDrag(e) {
+        if (!dragging) return;
+        if (e && activePointerId != null && e.pointerId != null && e.pointerId !== activePointerId) return;
+        dragging = false;
+        activePointerId = null;
+        body.classList.remove('is-resizing', 'is-resizing-vertical');
+        document.body.style.cursor = '';
+        document.body.style.userSelect = '';
+        document.body.style.touchAction = '';
+        window.removeEventListener('pointermove', onWindowMove, true);
+        window.removeEventListener('pointerup', stopDrag, true);
+        window.removeEventListener('pointercancel', stopDrag, true);
+      }
+
+      resizer.addEventListener('pointerdown', function (e) {
+        if (e.button != null && e.button !== 0) return;
+        e.preventDefault();
+        e.stopPropagation();
+        dragging = true;
+        stacked = isStacked();
+        activePointerId = e.pointerId;
+        body.classList.add('is-resizing');
+        if (stacked) body.classList.add('is-resizing-vertical');
+        document.body.style.cursor = stacked ? 'row-resize' : 'col-resize';
+        document.body.style.userSelect = 'none';
+        document.body.style.touchAction = 'none';
+        try { resizer.setPointerCapture(e.pointerId); } catch (err) {}
+        window.addEventListener('pointermove', onWindowMove, true);
+        window.addEventListener('pointerup', stopDrag, true);
+        window.addEventListener('pointercancel', stopDrag, true);
+        onMove(e.clientX, e.clientY);
+      });
+
+      window.addEventListener('blur', stopDrag);
+
+      resizer.addEventListener('keydown', function (e) {
+        stacked = isStacked();
+        var step = e.shiftKey ? 24 : 12;
+        if (stacked) {
+          var pct = parseFloat(localStorage.getItem(STORAGE_H) || '40', 10);
+          if (isNaN(pct)) pct = 40;
+          if (e.key === 'ArrowUp') pct -= 2;
+          else if (e.key === 'ArrowDown') pct += 2;
+          else return;
+          e.preventDefault();
+          pct = Math.max(MIN_DETAILS_PCT, Math.min(MAX_DETAILS_PCT, pct));
+          body.style.setProperty('--doc-modal-details-size', pct + '%');
+          left.style.flex = '0 0 ' + pct + '%';
+          left.style.height = '';
+          left.style.maxHeight = '';
+          localStorage.setItem(STORAGE_H, String(pct));
+        } else {
+          var w = parseInt(localStorage.getItem(STORAGE_W) || '360', 10);
+          if (isNaN(w)) w = 360;
+          if (e.key === 'ArrowLeft') w -= step;
+          else if (e.key === 'ArrowRight') w += step;
+          else return;
+          e.preventDefault();
+          w = Math.max(MIN_LEFT, Math.min(560, w));
+          body.style.setProperty('--doc-modal-left-size', w + 'px');
+          left.style.flex = '0 0 ' + w + 'px';
+          left.style.width = w + 'px';
+          localStorage.setItem(STORAGE_W, String(w));
+        }
+      });
+    }
+
+    function boot() {
+      bindResizer();
+      applyStoredSizes();
+    }
+
+    if (document.readyState === 'loading') {
+      document.addEventListener('DOMContentLoaded', boot);
+    } else {
+      boot();
+    }
+
+    $(document).on('shown.bs.modal', '#docDetailsModal', function () {
+      applyStoredSizes();
+    });
+
+    window.addEventListener('resize', function () {
+      applyStoredSizes();
+    });
+  })();
+})(); // End waitForJQueryModal
+</script> 

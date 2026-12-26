@@ -1,0 +1,424 @@
+{% extends 'base.html' %}
+{% load static %}
+
+{% block title %}DART - Outgoing Documents{% endblock %}
+
+{% block extra_css %}{% endblock %}
+
+{% block content %}
+<!--Start Dashboard Content-->
+<div class="row">
+  <div class="col-12">
+    <div class="card">
+      <div class="card-header">
+        <div class="d-flex justify-content-between align-items-center flex-wrap">
+          <h6 class="text-dark mb-0">Outgoing Documents</h6>
+          <div class="card-header-actions d-flex align-items-center">
+            <button type="button" id="filterToggle" class="btn btn-outline-secondary btn-sm">
+              <i class="fa fa-filter mr-1"></i> Filters
+            </button>
+          </div>
+        </div>
+        <div id="filterPanel" class="filter-panel mt-3" style="display: none;">
+          <div class="row">
+            <div class="col-md-3">
+              <label for="priorityFilter" class="form-label text-dark">Priority</label>
+              <select class="form-control" id="priorityFilter">
+                <option value="">All Priorities</option>
+                <option value="OVERDUE">Overdue</option>
+                <option value="HIGH">High</option>
+                <option value="MEDIUM">Medium</option>
+                <option value="LOW">Low</option>
+              </select>
+            </div>
+            <div class="col-md-3">
+              <label for="statusFilter" class="form-label text-dark">Status</label>
+              <select class="form-control" id="statusFilter">
+                <option value="">All Statuses</option>
+                <option value="PENDING">Pending</option>
+                <option value="IN_PROGRESS">In Progress</option>
+                <option value="CLOSED">Closed</option>
+              </select>
+            </div>
+            <div class="col-md-3">
+              <label for="workflowFilter" class="form-label text-dark">Workflow</label>
+              <select class="form-control" id="workflowFilter">
+                <option value="">All Workflows</option>
+                <option value="SEQUENTIAL">Sequential</option>
+                <option value="COLLABORATIVE">Collaborative</option>
+                <option value="PARALLEL">Parallel</option>
+              </select>
+            </div>
+            <div class="col-md-3">
+              <label for="searchInput" class="form-label text-dark">Search</label>
+              <input type="text" class="form-control" id="searchInput" placeholder="Search title...">
+            </div>
+          </div>
+          {% include 'partials/filter_reset.html' %}
+        </div>
+      </div>
+      <div class="card-body p-0">
+        <div class="table-responsive">
+          <table class="table align-items-center table-flush table-borderless">
+            <thead>
+              <tr>
+                <th>Tracking No.</th>
+                <th>Document Name</th>
+                <th>Recipient</th>
+                <th>Sent by</th>
+                <th>Created Date</th>
+                <th>Deadline</th>
+                <th>Priority</th>
+                <th>Workflow</th>
+                <th>Status</th>
+              </tr>
+            </thead>
+            <tbody>
+              {% for document in documents %}
+              {% with priority_info=document.get_priority_info %}
+              <tr data-document-id="{{ document.id }}" 
+                  data-priority="{{ priority_info.current|lower }}" 
+                  data-status="{{ document.status|lower }}" 
+                  data-workflow="{{ document.workflow_type|lower }}">
+                <td class="tracking-no" title="{{ document.tracking_number }}">{{ document.tracking_number }}</td>
+                <td class="doc-name">
+                  <a href="#" class="open-doc-modal"
+                     title="{{ document.title|escape }}"
+                     data-toggle="modal"
+                     data-target="#docDetailsModal"
+                     data-document-id="{{ document.id }}"
+                     data-title="{{ document.title|escapejs }}"
+                     data-origin="{% if document.origin_user %}{{ document.origin_user.get_full_name }}{% if document.origin_user.profile %}&#10;{{ document.origin_user.profile.department }}&#10;{{ document.origin_user.profile.role }}{% endif %}{% else %}{{ document.origin|default:'N/A' }}{% endif %}"
+                     data-type="{{ document.get_document_type_display|escapejs }}"
+                     data-deadline="{{ document.deadline|date:'M d, Y, h:i A'|default:'No deadline'|escapejs }}"
+                     data-status="{{ document.get_status_display|escapejs }}"
+                     data-doc-status="{{ document.status }}"
+                     data-remarks="{{ document.remarks|default:'N/A'|escapejs }}"
+                     data-file-url="{% if document.file %}{% url 'serve_document_file' document.id %}{% else %}#{% endif %}"
+                     data-file-name="{{ document.file_name|default:''|escape }}"
+                     data-workflow-type="{{ document.workflow_type }}">
+                    {{ document.title }}
+                  </a>
+                </td>
+                <td>
+                  {% if document.recipients.all %}
+                    {% for recipient in document.recipients.all %}
+                      <div class="recipient-details">
+                        <span class="recipient-name">{{ recipient.user.get_full_name|default:recipient.user.username }}</span>
+                        {% if recipient.user.profile %}
+                          <span class="recipient-info" title="{{ recipient.user.profile.department }} - {{ recipient.user.profile.role }}">
+                            {{ recipient.user.profile.department }} - {{ recipient.user.profile.role }}
+                          </span>
+                        {% endif %}
+                      </div>
+                      {% if not forloop.last %}
+                        <hr class="my-1">
+                      {% endif %}
+                    {% endfor %}
+                  {% else %}
+                    <span class="text-muted">N/A</span>
+                  {% endif %}
+                </td>
+                <td>
+                  <div class="recipient-details">
+                    <span class="recipient-name">{{ document.created_by.get_full_name|default:document.created_by.username }}</span>
+                    {% if document.created_by.profile %}
+                      <span class="recipient-info" title="{{ document.created_by.profile.department }} - {{ document.created_by.profile.role }}">
+                        {{ document.created_by.profile.department }} - {{ document.created_by.profile.role }}
+                      </span>
+                    {% endif %}
+                  </div>
+                </td>
+                <td class="date-cell">{{ document.created_at|date:"M d, Y" }}<br>{{ document.created_at|date:"h:i A" }}</td>
+                <td class="date-cell">
+                  {% if document.deadline %}
+                    {{ document.deadline|date:"M d, Y" }}<br>{{ document.deadline|date:"h:i A" }}
+                  {% else %}
+                    <span class="text-muted">No deadline</span>
+                  {% endif %}
+                </td>
+                <td>
+                    {% if priority_info.current == 'OVERDUE' %}
+                      <span class="badge badge-overdue priority-badge critical">
+                        {{ priority_info.current }}
+                        <div class="priority-tooltip">
+                          OVERDUE by {{ priority_info.days_until_deadline }} day{{ priority_info.days_until_deadline|pluralize }}<br>
+                          Original priority: {{ priority_info.original }}
+                        </div>
+                      </span>
+                    {% elif priority_info.current == 'HIGH' %}
+                      <span class="badge badge-danger priority-badge 
+                                   {% if priority_info.is_adjusted %}adjusted{% endif %}
+                                   {% if priority_info.urgency_level == 'critical' %}critical{% endif %}">
+                        {{ priority_info.current }}
+                        <div class="priority-tooltip">
+                          {% if priority_info.is_adjusted %}
+                            Auto-adjusted from {{ priority_info.original }}<br>
+                          {% endif %}
+                          Deadline: {{ priority_info.deadline_status.status|title }}
+                          {% if priority_info.days_until_deadline %}
+                            ({{ priority_info.days_until_deadline }} days)
+                          {% endif %}
+                        </div>
+                      </span>
+                    {% elif priority_info.current == 'MEDIUM' %}
+                      <span class="badge badge-warning priority-badge 
+                                   {% if priority_info.is_adjusted %}adjusted{% endif %}
+                                   {% if priority_info.urgency_level == 'high' %}critical{% endif %}">
+                        {{ priority_info.current }}
+                        <div class="priority-tooltip">
+                          {% if priority_info.is_adjusted %}
+                            Auto-adjusted from {{ priority_info.original }}<br>
+                          {% endif %}
+                          Deadline: {{ priority_info.deadline_status.status|title }}
+                          {% if priority_info.days_until_deadline %}
+                            ({{ priority_info.days_until_deadline }} days)
+                          {% endif %}
+                        </div>
+                      </span>
+                    {% elif priority_info.current == 'LOW' %}
+                      <span class="badge badge-success priority-badge {% if priority_info.is_adjusted %}adjusted{% endif %}">
+                        {{ priority_info.current }}
+                        <div class="priority-tooltip">
+                          {% if priority_info.is_adjusted %}
+                            Auto-adjusted from {{ priority_info.original }}<br>
+                          {% endif %}
+                          Deadline: {{ priority_info.deadline_status.status|title }}
+                          {% if priority_info.days_until_deadline %}
+                            ({{ priority_info.days_until_deadline }} days)
+                          {% endif %}
+                        </div>
+                      </span>
+                    {% else %}
+                      <span class="badge badge-secondary priority-badge {% if priority_info.is_adjusted %}adjusted{% endif %}">
+                        {{ priority_info.current }}
+                        <div class="priority-tooltip">
+                          {% if priority_info.is_adjusted %}
+                            Auto-adjusted from {{ priority_info.original }}<br>
+                          {% endif %}
+                          No deadline set
+                        </div>
+                      </span>
+                    {% endif %}
+                </td>
+                <td>
+                  {% if document.workflow_type == 'SEQUENTIAL' %}
+                    <span class="badge badge-info workflow-badge">Sequential</span>
+                    {% if document.current_recipient %}
+                      <div class="workflow-info">
+                        Current: {{ document.current_recipient.get_full_name|default:document.current_recipient.username }}
+                        {% if document.next_recipient %}
+                          <br>Next: {{ document.next_recipient.get_full_name|default:document.next_recipient.username }}
+                        {% endif %}
+                      </div>
+                    {% elif document.status != 'CLOSED' %}
+                      <div class="workflow-info text-muted">Waiting for first recipient</div>
+                    {% endif %}
+                  {% elif document.workflow_type == 'COLLABORATIVE' %}
+                    <span class="badge badge-warning workflow-badge">Collaborative</span>
+                    {% if document.active_recipients %}
+                      <div class="workflow-info">
+                        In review: {{ document.active_recipients|length }}
+                      </div>
+                    {% endif %}
+                  {% else %}
+                    <span class="badge badge-primary workflow-badge">Parallel</span>
+                    {% if document.active_recipients or document.waiting_recipients %}
+                      <div class="workflow-info">
+                        {% if document.active_recipients %}
+                          Active: {{ document.active_recipients|length }}
+                        {% endif %}
+                        {% if document.waiting_recipients %}
+                          {% if document.active_recipients %}<br>{% endif %}
+                          Waiting to receive: {{ document.waiting_recipients|length }}
+                        {% endif %}
+                      </div>
+                    {% endif %}
+                  {% endif %}
+                </td>
+                <td>
+                  {% if document.status == 'PENDING' %}
+                    <span class="badge badge-warning status-badge">{{ document.get_status_display }}</span>
+                  {% elif document.status == 'IN_PROGRESS' %}
+                    <span class="badge badge-info status-badge">{{ document.get_status_display }}</span>
+                  {% elif document.status == 'CLOSED' %}
+                    <span class="badge badge-secondary status-badge">{{ document.get_status_display }}</span>
+                  {% else %}
+                    <span class="badge badge-light status-badge">{{ document.get_status_display }}</span>
+                  {% endif %}
+                </td>
+              </tr>
+              {% endwith %}
+              {% empty %}
+                                          <tr>
+                <td colspan="9" class="text-center text-muted py-4">No outgoing documents.</td>
+              </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+<!--End Dashboard Content-->
+{% include 'document_modal.html' with allow_add_action="no" allow_creator_close="yes" %}
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+  document.querySelectorAll('.open-doc-modal').forEach(function(link) {
+    link.addEventListener('click', function(e) {
+      e.preventDefault();
+      var d = link.dataset;
+      document.getElementById('docDetailsModalLabel').textContent = d.title || '';
+
+      var originText = d.origin || 'N/A';
+      var originLines = originText.split('\n');
+      document.getElementById('modal-origin').textContent = originLines[0] || 'N/A';
+      if (originLines.length > 1) {
+        document.getElementById('modal-origin-details').textContent = originLines.slice(1).join('\n');
+        document.getElementById('modal-origin-details').style.display = 'block';
+      } else {
+        document.getElementById('modal-origin-details').style.display = 'none';
+      }
+
+      document.getElementById('modal-type').textContent = d.type || '';
+      document.getElementById('modal-deadline').textContent = d.deadline || '';
+      document.getElementById('modal-status').innerHTML = d.status
+        ? ('<span class="badge badge-warning">' + d.status + '</span>') : '';
+      document.getElementById('modal-remarks').textContent = d.remarks || '';
+
+      window.currentDocId = d.documentId || null;
+      var creatorCloseBtn = document.getElementById('modalCreatorCloseBtn');
+      if (creatorCloseBtn) {
+        var openStatus = (d.docStatus || '').toUpperCase();
+        if (window.currentDocId && openStatus && openStatus !== 'CLOSED') {
+          creatorCloseBtn.classList.remove('d-none');
+        } else {
+          creatorCloseBtn.classList.add('d-none');
+        }
+      }
+
+      var fileLink = document.getElementById('modal-file-link');
+      var absoluteUrl = d.fileUrl && d.fileUrl.startsWith('http') ? d.fileUrl : (window.location.origin + (d.fileUrl || ''));
+      fileLink.href = absoluteUrl;
+      fileLink.style.display = d.fileUrl && d.fileUrl !== '#' ? '' : 'none';
+      var preview = document.getElementById('modal-file-preview');
+      if (d.fileUrl && d.fileUrl !== '#') {
+        if ((d.fileName || d.fileUrl || '').toLowerCase().split('?')[0].endsWith('.pdf')) {
+          var iframeId = 'pdf-preview-' + Date.now();
+          var showFallback = function() {
+            preview.innerHTML =
+              '<div style="text-align:center;padding:2rem;">' +
+              '<p style="color:#6c757d;margin-bottom:1rem;">Inline PDF preview unavailable in this browser.</p>' +
+              '<a href="' + absoluteUrl + '" target="_blank" class="btn btn-primary btn-sm mr-2"><i class="fa fa-external-link mr-1"></i>Open file</a> ' +
+              '<a href="' + absoluteUrl + (absoluteUrl.indexOf('?')>=0?'&':'?') + 'download=1" class="btn btn-outline-secondary btn-sm"><i class="fa fa-download mr-1"></i>Download</a>' +
+              '</div>';
+          };
+          var iframe = document.createElement('iframe');
+          iframe.id = iframeId;
+          iframe.src = absoluteUrl + '#view=FitH';
+          iframe.width = '100%';
+          iframe.height = '400px';
+          iframe.style.border = 'none';
+          var switchedToFallback = false;
+          iframe.onerror = function() {
+            if (!switchedToFallback) { switchedToFallback = true; showFallback(); }
+          };
+          preview.innerHTML = '';
+          preview.appendChild(iframe);
+          setTimeout(function() {
+            var loadedIframe = document.getElementById(iframeId);
+            if (loadedIframe && !switchedToFallback) {
+              var rect = loadedIframe.getBoundingClientRect();
+              if (!(rect.width > 0 && rect.height > 0)) {
+                switchedToFallback = true;
+                showFallback();
+              }
+            }
+          }, 5000);
+        } else if (/\.(jpg|jpeg|png|gif|bmp|webp)$/i.test((d.fileName || d.fileUrl || '').split('?')[0])) {
+          preview.innerHTML = '<img src="' + absoluteUrl + '" alt="Document Image" style="max-width:100%;max-height:400px;">';
+        } else {
+          preview.innerHTML = '<a href="' + absoluteUrl + '" target="_blank">Download File</a>';
+        }
+      } else {
+        preview.innerHTML = '<span style="color:#888;">No file available</span>';
+      }
+
+      window.currentDocId = d.documentId;
+      var timeline = document.getElementById('modal-actions-timeline');
+      timeline.innerHTML = '<span style="color:#888;">Loading...</span>';
+      if (d.documentId) {
+        fetch('/document/' + d.documentId + '/actions/')
+          .then(function(response) { return response.json(); })
+          .then(function(data) {
+            timeline.innerHTML = '';
+            if (data.actions && data.actions.length > 0) {
+              data.actions.forEach(function(action) {
+                var iconClass = 'fa fa-info-circle';
+                if (action.type === 'creation') iconClass = 'fa fa-plus-circle text-success';
+                else if (action.type === 'action') iconClass = 'fa fa-edit text-primary';
+                else if (action.type === 'recipient_remarks') iconClass = 'fa fa-comment text-info';
+                timeline.innerHTML +=
+                  '<div class="doc-modal-timeline-item">' +
+                  '<div class="doc-modal-timeline-label"><i class="' + iconClass + ' mr-2"></i>' + action.action + '</div>' +
+                  '<div class="doc-modal-timeline-meta">By: ' + action.performed_by + ' - ' + new Date(action.timestamp).toLocaleString() + '</div>' +
+                  '</div>';
+              });
+            } else {
+              timeline.innerHTML = '<span style="color:#888;">No actions recorded yet.</span>';
+            }
+          });
+      }
+
+      $('#docDetailsModal').modal('show');
+    });
+  });
+
+  $('#filterToggle').click(function() { $('#filterPanel').slideToggle(); });
+  $('#priorityFilter, #statusFilter, #workflowFilter').change(function() { filterDocuments(); });
+  $('#searchInput').on('input', function() { filterDocuments(); });
+  $('#resetFilters').click(function() {
+      $('#priorityFilter, #statusFilter, #workflowFilter').val('');
+      $('#searchInput').val('');
+      $('tbody tr[data-document-id]').show();
+      $('#emptyFilterMessage').remove();
+      $('#filterPanel').slideUp();
+  });
+
+  function filterDocuments() {
+      var priority = $('#priorityFilter').val().toLowerCase();
+      var status = $('#statusFilter').val().toLowerCase();
+      var workflow = $('#workflowFilter').val().toLowerCase();
+      var search = $('#searchInput').val().toLowerCase().trim();
+
+      $('tbody tr[data-document-id]').each(function() {
+          var $row = $(this);
+          var rowPriority = $row.data('priority') || '';
+          var rowStatus = $row.data('status') || '';
+          var rowWorkflow = $row.data('workflow') || '';
+          var title = $row.find('.doc-name a').text().toLowerCase().trim();
+          var trackingNumber = $row.find('td:nth-child(1)').text().toLowerCase().trim();
+
+          var priorityMatch = !priority || (priority === 'overdue' ? rowPriority === 'overdue' : rowPriority === priority);
+          var statusMatch = true;
+          if (status) {
+              var statusMap = { pending: 'pending', in_progress: 'in_progress', completed: 'completed', closed: 'closed' };
+              statusMatch = rowStatus === (statusMap[status] || status);
+          }
+          var workflowMatch = !workflow || rowWorkflow === workflow;
+          var searchMatch = !search || title.indexOf(search) !== -1 || trackingNumber.indexOf(search) !== -1;
+
+          if (priorityMatch && statusMatch && workflowMatch && searchMatch) $row.show();
+          else $row.hide();
+      });
+
+      var visibleRows = $('tbody tr[data-document-id]:visible').length;
+      $('#emptyFilterMessage').remove();
+      if (visibleRows === 0) {
+          $('tbody').append('<tr id="emptyFilterMessage"><td colspan="9" class="text-center text-muted py-4">No documents match your filters</td></tr>');
+      }
+  }
+});
+</script>
+{% endblock %}

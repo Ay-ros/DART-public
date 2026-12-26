@@ -1,0 +1,515 @@
+{% extends 'base.html' %}
+{% load static %}
+
+{% block title %}DART - User Profile{% endblock %}
+
+{% block content %}
+{% if user.profile.must_change_password %}
+<div class="row">
+  <div class="col-12">
+    <div class="alert alert-warning profile-password-reminder mb-3" role="alert" style="border-left:4px solid #c05600;">
+      <div class="d-flex flex-wrap align-items-start justify-content-between" style="gap:0.75rem;">
+        <div>
+          <strong><i class="zmdi zmdi-alert-triangle mr-1" aria-hidden="true"></i> Please reset your password</strong>
+          <p class="mb-0 mt-1" style="font-size:0.92rem;">
+            An administrator requested a password change.
+            For security, reset it with a link we send to your email
+            {% if user.email %}(<strong>{{ user.email }}</strong>){% endif %}.
+          </p>
+        </div>
+        <form method="post" action="{% url 'send_password_reset_email' %}" class="m-0">
+          {% csrf_token %}
+          <button type="submit" class="btn btn-warning btn-sm" {% if not user.email %}disabled title="No email on file"{% endif %}>
+            <i class="zmdi zmdi-email mr-1" aria-hidden="true"></i> Send reset link
+          </button>
+        </form>
+      </div>
+    </div>
+  </div>
+</div>
+{% endif %}
+
+<div class="row">
+  <div class="col-12">
+    <div class="card profile-shell mb-3">
+      <div class="card-body">
+        <div class="profile-hero">
+          <div class="profile-avatar-wrap">
+            {% if user.profile.profile_image %}
+              <img src="{% url 'serve_profile_avatar' user.id %}" class="profile-avatar" alt="Profile"
+                   onerror="this.src='{% static 'images/avatar.svg' %}';">
+            {% else %}
+              <img src="{% static 'images/avatar.svg' %}"
+                   class="profile-avatar" alt="Profile">
+            {% endif %}
+          </div>
+          <div class="profile-hero-text">
+            <h1 class="profile-name">{{ user.first_name }}{% if user.profile.middle_name %} {{ user.profile.middle_name }}{% endif %} {{ user.last_name }}</h1>
+            <p class="profile-meta mb-0">
+              <span><i class="zmdi zmdi-city-alt" aria-hidden="true"></i> {{ user.profile.department }}</span>
+              <span class="profile-meta-sep">·</span>
+              <span><i class="zmdi zmdi-case" aria-hidden="true"></i> {{ user.profile.role }}</span>
+            </p>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="row profile-stats-row">
+  <div class="col-6 col-md-3 mb-3">
+    <div class="card profile-stat-card h-100 mb-0">
+      <div class="card-body">
+        <div class="profile-stat-icon"><i class="zmdi zmdi-assignment" aria-hidden="true"></i></div>
+        <div class="profile-stat-value">{{ stats.total_tasks_assigned }}</div>
+        <div class="profile-stat-label">Total tasks</div>
+        <div class="profile-stat-sub">{{ stats.total_tasks_created }} created</div>
+      </div>
+    </div>
+  </div>
+  <div class="col-6 col-md-3 mb-3">
+    <div class="card profile-stat-card h-100 mb-0">
+      <div class="card-body">
+        <div class="profile-stat-icon"><i class="zmdi zmdi-check-circle" aria-hidden="true"></i></div>
+        <div class="profile-stat-value">{{ stats.completed_tasks }}</div>
+        <div class="profile-stat-label">Completed</div>
+        <div class="profile-stat-sub">{{ stats.completion_rate }}% rate</div>
+      </div>
+    </div>
+  </div>
+  <div class="col-6 col-md-3 mb-3">
+    <div class="card profile-stat-card h-100 mb-0">
+      <div class="card-body">
+        <div class="profile-stat-icon"><i class="zmdi zmdi-file-text" aria-hidden="true"></i></div>
+        <div class="profile-stat-value">{{ stats.total_documents }}</div>
+        <div class="profile-stat-label">Documents</div>
+        <div class="profile-stat-sub">{{ stats.monthly_documents }} this month</div>
+      </div>
+    </div>
+  </div>
+  <div class="col-6 col-md-3 mb-3">
+    <div class="card profile-stat-card h-100 mb-0">
+      <div class="card-body">
+        <div class="profile-stat-icon"><i class="zmdi zmdi-time" aria-hidden="true"></i></div>
+        <div class="profile-stat-value">{{ stats.pending_tasks }}</div>
+        <div class="profile-stat-label">Pending</div>
+        <div class="profile-stat-sub">{% if stats.pending_tasks > 0 %}Active now{% else %}All clear{% endif %}</div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="row">
+  <div class="col-lg-6 mb-3">
+    <div class="card h-100">
+      <div class="card-header">
+        <h6 class="text-dark mb-0"><i class="zmdi zmdi-account mr-2" aria-hidden="true"></i>Personal information</h6>
+      </div>
+      <div class="card-body">
+        <dl class="profile-dl">
+          <div class="profile-dl-row">
+            <dt><i class="zmdi zmdi-account-circle" aria-hidden="true"></i> Full name</dt>
+            <dd>{{ user.first_name }}{% if user.profile.middle_name %} {{ user.profile.middle_name }}{% endif %} {{ user.last_name }}</dd>
+          </div>
+          <div class="profile-dl-row">
+            <dt><i class="zmdi zmdi-city-alt" aria-hidden="true"></i> Department</dt>
+            <dd>{{ user.profile.department }}</dd>
+          </div>
+          <div class="profile-dl-row">
+            <dt><i class="zmdi zmdi-case" aria-hidden="true"></i> Role</dt>
+            <dd>{{ user.profile.role }}</dd>
+          </div>
+          <div class="profile-dl-row">
+            <dt><i class="zmdi zmdi-email" aria-hidden="true"></i> Email</dt>
+            <dd>{{ user.email|default:"—" }}</dd>
+          </div>
+          <div class="profile-dl-row">
+            <dt><i class="zmdi zmdi-calendar" aria-hidden="true"></i> Birth date</dt>
+            <dd>{% if user.profile.birth_date %}{{ user.profile.birth_date|date:"M j, Y" }}{% else %}—{% endif %}</dd>
+          </div>
+        </dl>
+
+        <hr class="profile-divider">
+
+        <form method="post" enctype="multipart/form-data" class="profile-image-form">
+          {% csrf_token %}
+          <div class="form-label mb-2"><i class="zmdi zmdi-camera mr-1" aria-hidden="true"></i> Profile image</div>
+          <div class="profile-image-panel">
+            <div class="profile-avatar-wrap">
+              {% if user.profile.profile_image %}
+                <img id="profile-img-preview" src="{% url 'serve_profile_avatar' user.id %}"
+                     class="profile-avatar profile-avatar--upload" alt="Preview" title="Click to change image"
+                     onerror="this.src='{% static 'images/avatar.svg' %}';">
+              {% else %}
+                <img id="profile-img-preview"
+                     src="{% static 'images/avatar.svg' %}"
+                     class="profile-avatar profile-avatar--upload" alt="Preview" title="Click to change image">
+              {% endif %}
+            </div>
+            <div class="profile-image-actions">
+              <input type="file" id="id_profile_image" name="profile_image" accept="image/*" class="d-none">
+              <label id="file-label" for="id_profile_image" class="btn btn-outline-secondary btn-sm profile-image-btn mb-0">
+                <i class="zmdi zmdi-upload" aria-hidden="true"></i> Choose image
+              </label>
+              <button type="submit" name="profile_submit" class="btn btn-primary btn-sm profile-image-btn">
+                <i class="zmdi zmdi-check" aria-hidden="true"></i> Save image
+              </button>
+            </div>
+            <p class="profile-image-hint mb-0">Click the photo or choose a new image, then save.</p>
+            {% if form.profile_image.errors %}
+              <div class="text-danger small">
+                {% for error in form.profile_image.errors %}<div>{{ error }}</div>{% endfor %}
+              </div>
+            {% endif %}
+            {% if form.non_field_errors %}
+              <div class="text-danger small">
+                {% for error in form.non_field_errors %}<div>{{ error }}</div>{% endfor %}
+              </div>
+            {% endif %}
+          </div>
+        </form>
+
+        <hr class="profile-divider">
+
+        <div class="profile-signature-block">
+          <div class="form-label mb-2"><i class="zmdi zmdi-edit mr-1" aria-hidden="true"></i> Saved signature</div>
+          <p class="profile-image-hint mb-2 text-left">
+            Draw or upload a signature to reuse when signing PDFs. Your name and today’s date are added automatically when you sign.
+          </p>
+
+          {% if user.profile.signature_image %}
+            <div class="mb-2">
+              <img id="profileSignatureCurrent" src="{% url 'serve_own_signature' %}?t={{ user.profile.id }}" class="profile-signature-preview" alt="Saved signature">
+            </div>
+            <form method="post" action="{% url 'profile_signature' %}" class="d-inline mb-3">
+              {% csrf_token %}
+              <input type="hidden" name="action" value="clear">
+              <button type="submit" class="btn btn-outline-danger btn-sm">
+                <i class="zmdi zmdi-delete mr-1" aria-hidden="true"></i> Clear signature
+              </button>
+            </form>
+          {% else %}
+            <p class="text-muted small mb-2" id="profileSignatureEmpty">No saved signature yet.</p>
+          {% endif %}
+
+          <div class="sign-source-switch mb-2" role="group" aria-label="Signature source" id="profileSignSourceSwitch">
+            <button type="button" class="sign-source-option active" data-source="draw" aria-pressed="true">Draw</button>
+            <button type="button" class="sign-source-option" data-source="upload" aria-pressed="false">Upload</button>
+          </div>
+
+          <div id="profileSignDrawWrap" class="mb-2">
+            <canvas id="profileSignPad" class="sign-pad" width="320" height="120"></canvas>
+          </div>
+
+          <div id="profileSignUploadWrap" class="mb-2 d-none">
+            <input type="file" id="profileSignUploadInput" accept="image/png,image/jpeg,image/webp,image/gif" class="d-none" tabindex="-1">
+            <div class="sign-upload-preview d-none" id="profileSignUploadPreviewWrap">
+              <img id="profileSignUploadPreview" alt="Uploaded signature" />
+              <button type="button" class="btn btn-link btn-sm p-0" id="profileSignUploadClear">Remove</button>
+            </div>
+            <p class="sign-upload-filename text-muted small mb-0 mt-1" id="profileSignUploadName">PNG, JPG, or WebP · max 2MB</p>
+          </div>
+
+          <div class="sign-actions-row mt-2">
+            <button type="button" class="btn btn-outline-secondary btn-sm" id="profileSignPadClear">Clear pad</button>
+            <button type="button" class="btn btn-outline-secondary btn-sm d-none" id="profileSignUploadPick">
+              <i class="zmdi zmdi-upload mr-1" aria-hidden="true"></i> Choose image
+            </button>
+            <button type="button" class="btn btn-primary btn-sm" id="profileSignSaveBtn">
+              <i class="zmdi zmdi-check mr-1" aria-hidden="true"></i> Save signature
+            </button>
+          </div>
+          <div id="profileSignStatus" class="small text-muted mt-2"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="col-lg-6 mb-3">
+    <div class="card h-100">
+      <div class="card-header">
+        <h6 class="text-dark mb-0"><i class="zmdi zmdi-lock mr-2" aria-hidden="true"></i>Account settings</h6>
+      </div>
+      <div class="card-body">
+        <form method="post" class="profile-layout-form mb-3">
+          {% csrf_token %}
+          <div class="form-label mb-2"><i class="zmdi zmdi-view-dashboard mr-1" aria-hidden="true"></i> Documents layout</div>
+          <p class="profile-image-hint mb-2 text-left">Choose how document lists appear. Your choice is remembered across Incoming, Outgoing, My Documents, All Records, and Create Record.</p>
+          <input type="hidden" name="documents_layout"
+                 value="{{ user.profile.documents_layout|default:'table' }}">
+          <div class="mb-2">
+            {% include 'partials/documents_layout_toggle.html' %}
+          </div>
+          <div>
+            <button type="submit" name="layout_submit" class="btn btn-primary btn-sm">
+              <i class="zmdi zmdi-check mr-1" aria-hidden="true"></i> Save layout
+            </button>
+          </div>
+        </form>
+
+        <hr class="profile-divider">
+
+        <form method="post" class="profile-theme-form mb-3">
+          {% csrf_token %}
+          <div class="form-label mb-2"><i class="fa fa-moon-o mr-1" aria-hidden="true"></i> Appearance</div>
+          <p class="profile-image-hint mb-2 text-left">Switch between light and dark mode. Your choice is saved to your account and applied everywhere you sign in.</p>
+          <input type="hidden" name="theme" value="{{ user.profile.theme|default:'light' }}">
+          <div class="mb-2">
+            {% include 'partials/theme_toggle.html' %}
+          </div>
+          <div>
+            <button type="submit" name="theme_submit" class="btn btn-primary btn-sm">
+              <i class="zmdi zmdi-check mr-1" aria-hidden="true"></i> Save theme
+            </button>
+          </div>
+        </form>
+
+        <hr class="profile-divider">
+
+        <div class="form-label mb-2"><i class="zmdi zmdi-lock mr-1" aria-hidden="true"></i> Password</div>
+        {% if user.profile.must_change_password %}
+          <p class="profile-image-hint mb-2 text-left">
+            Confirm your email address to reset your password.
+            Use <strong>Send reset link</strong> above (or Forgot password on the sign-in page).
+          </p>
+          <form method="post" action="{% url 'send_password_reset_email' %}" class="mb-0">
+            {% csrf_token %}
+            <button type="submit" class="btn btn-primary btn-sm" {% if not user.email %}disabled{% endif %}>
+              <i class="zmdi zmdi-email mr-1" aria-hidden="true"></i> Email me a reset link
+            </button>
+          </form>
+        {% else %}
+          <p class="profile-image-hint mb-2 text-left">
+            To change your password, we email a verification link to
+            {% if user.email %}<strong>{{ user.email }}</strong>{% else %}your account email{% endif %}.
+            You can also use Forgot password on the sign-in page.
+          </p>
+          <form method="post" action="{% url 'send_password_reset_email' %}" class="mb-0">
+            {% csrf_token %}
+            <button type="submit" class="btn btn-primary btn-sm" {% if not user.email %}disabled title="No email on file"{% endif %}>
+              <i class="zmdi zmdi-email mr-1" aria-hidden="true"></i> Email me a reset link
+            </button>
+          </form>
+        {% endif %}
+
+        <hr class="profile-divider">
+
+        <form method="post" action="{% url 'logout' %}" class="profile-logout-form m-0" id="profile-logout-form">
+          {% csrf_token %}
+          <div class="form-label mb-2"><i class="zmdi zmdi-power mr-1" aria-hidden="true"></i> Session</div>
+          <p class="profile-image-hint mb-2 text-left">Sign out of your account on this device.</p>
+          <button type="submit" class="btn btn-outline-danger btn-sm profile-logout-btn">
+            <i class="zmdi zmdi-power" aria-hidden="true"></i> Sign out
+          </button>
+        </form>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+  var input = document.getElementById('id_profile_image');
+  var label = document.getElementById('file-label');
+  var preview = document.getElementById('profile-img-preview');
+  if (input && label && preview) {
+    preview.addEventListener('click', function() { input.click(); });
+
+    input.addEventListener('change', function(e) {
+      var file = e.target.files[0];
+      if (file) {
+        var name = file.name.length > 28 ? file.name.slice(0, 25) + '…' : file.name;
+        label.innerHTML = '<i class="zmdi zmdi-upload" aria-hidden="true"></i> ' + name;
+        var reader = new FileReader();
+        reader.onload = function(ev) { preview.src = ev.target.result; };
+        reader.readAsDataURL(file);
+      } else {
+        label.innerHTML = '<i class="zmdi zmdi-upload" aria-hidden="true"></i> Choose image';
+      }
+    });
+  }
+
+  var logoutForm = document.getElementById('profile-logout-form');
+  if (logoutForm) {
+    logoutForm.addEventListener('submit', function(e) {
+      e.preventDefault();
+      if (confirm('Are you sure you want to logout?')) {
+        logoutForm.submit();
+      }
+    });
+  }
+
+  // Profile signature draw / upload / save
+  (function initProfileSignature() {
+    var pad = document.getElementById('profileSignPad');
+    if (!pad) return;
+    var ctx = pad.getContext('2d');
+    var drawing = false;
+    var hasDrawn = false;
+    var uploadedDataUrl = null;
+    var csrf = (document.querySelector('meta[name="csrf-token"]') || {}).content || '';
+    var statusEl = document.getElementById('profileSignStatus');
+
+    function setStatus(msg, isError) {
+      if (!statusEl) return;
+      statusEl.textContent = msg || '';
+      statusEl.classList.toggle('text-danger', !!isError);
+      statusEl.classList.toggle('text-muted', !isError);
+      statusEl.classList.toggle('text-success', !isError && !!msg && msg.toLowerCase().indexOf('saved') >= 0);
+    }
+
+    function clearPad() {
+      ctx.clearRect(0, 0, pad.width, pad.height);
+      ctx.strokeStyle = '#1a202c';
+      ctx.lineWidth = 2;
+      ctx.lineCap = 'round';
+      ctx.lineJoin = 'round';
+      hasDrawn = false;
+    }
+
+    function padPos(e) {
+      var rect = pad.getBoundingClientRect();
+      var src = e.touches && e.touches[0] ? e.touches[0] : e;
+      return {
+        x: (src.clientX - rect.left) * (pad.width / rect.width),
+        y: (src.clientY - rect.top) * (pad.height / rect.height)
+      };
+    }
+
+    clearPad();
+    function startDraw(e) {
+      e.preventDefault();
+      drawing = true;
+      var p = padPos(e);
+      ctx.beginPath();
+      ctx.moveTo(p.x, p.y);
+    }
+    function moveDraw(e) {
+      if (!drawing) return;
+      e.preventDefault();
+      var p = padPos(e);
+      ctx.lineTo(p.x, p.y);
+      ctx.stroke();
+      hasDrawn = true;
+    }
+    function endDraw(e) {
+      if (!drawing) return;
+      e.preventDefault();
+      drawing = false;
+    }
+    pad.addEventListener('mousedown', startDraw);
+    pad.addEventListener('mousemove', moveDraw);
+    pad.addEventListener('mouseup', endDraw);
+    pad.addEventListener('mouseleave', endDraw);
+    pad.addEventListener('touchstart', startDraw, { passive: false });
+    pad.addEventListener('touchmove', moveDraw, { passive: false });
+    pad.addEventListener('touchend', endDraw);
+
+    var clearBtn = document.getElementById('profileSignPadClear');
+    if (clearBtn) clearBtn.addEventListener('click', clearPad);
+
+    var currentSource = 'draw';
+    function showSource(mode) {
+      currentSource = mode;
+      document.getElementById('profileSignDrawWrap').classList.toggle('d-none', mode !== 'draw');
+      document.getElementById('profileSignUploadWrap').classList.toggle('d-none', mode !== 'upload');
+      document.getElementById('profileSignPadClear').classList.toggle('d-none', mode !== 'draw');
+      document.getElementById('profileSignUploadPick').classList.toggle('d-none', mode !== 'upload');
+      document.querySelectorAll('#profileSignSourceSwitch .sign-source-option').forEach(function(btn) {
+        var on = btn.getAttribute('data-source') === mode;
+        btn.classList.toggle('active', on);
+        btn.setAttribute('aria-pressed', on ? 'true' : 'false');
+      });
+    }
+
+    document.querySelectorAll('#profileSignSourceSwitch .sign-source-option').forEach(function(btn) {
+      btn.addEventListener('click', function() {
+        showSource(btn.getAttribute('data-source'));
+      });
+    });
+
+    var uploadInput = document.getElementById('profileSignUploadInput');
+    var uploadPick = document.getElementById('profileSignUploadPick');
+    var uploadName = document.getElementById('profileSignUploadName');
+    if (uploadPick && uploadInput) {
+      uploadPick.addEventListener('click', function() { uploadInput.click(); });
+    }
+    uploadInput.addEventListener('change', function() {
+      var file = this.files && this.files[0];
+      if (!file) return;
+      if (file.size > 2 * 1024 * 1024) {
+        setStatus('Image must be 2MB or smaller.', true);
+        this.value = '';
+        return;
+      }
+      var reader = new FileReader();
+      reader.onload = function(ev) {
+        uploadedDataUrl = ev.target.result;
+        document.getElementById('profileSignUploadPreview').src = uploadedDataUrl;
+        document.getElementById('profileSignUploadPreviewWrap').classList.remove('d-none');
+        if (uploadName) uploadName.textContent = file.name;
+        setStatus('');
+      };
+      reader.readAsDataURL(file);
+    });
+
+    document.getElementById('profileSignUploadClear').addEventListener('click', function() {
+      uploadedDataUrl = null;
+      uploadInput.value = '';
+      document.getElementById('profileSignUploadPreviewWrap').classList.add('d-none');
+      if (uploadName) uploadName.textContent = 'PNG, JPG, or WebP · max 2MB';
+    });
+
+    document.getElementById('profileSignSaveBtn').addEventListener('click', function() {
+      var dataUrl = null;
+      if (currentSource === 'draw') {
+        if (!hasDrawn) {
+          setStatus('Draw a signature first.', true);
+          return;
+        }
+        dataUrl = pad.toDataURL('image/png');
+      } else {
+        dataUrl = uploadedDataUrl;
+        if (!dataUrl) {
+          setStatus('Upload a signature image first.', true);
+          return;
+        }
+      }
+
+      var btn = this;
+      btn.disabled = true;
+      setStatus('Saving…');
+      var fd = new FormData();
+      fd.append('csrfmiddlewaretoken', csrf);
+      fd.append('action', 'save');
+      fd.append('format', 'json');
+      fd.append('signature_data', dataUrl);
+
+      fetch('{% url "profile_signature" %}', {
+        method: 'POST',
+        body: fd,
+        credentials: 'same-origin',
+        headers: { 'X-Requested-With': 'XMLHttpRequest', 'Accept': 'application/json' }
+      })
+        .then(function(r) { return r.json().then(function(d) { return { ok: r.ok, data: d }; }); })
+        .then(function(res) {
+          btn.disabled = false;
+          if (!res.ok || res.data.status !== 'success') {
+            setStatus((res.data && res.data.message) || 'Could not save signature.', true);
+            return;
+          }
+          setStatus('Signature saved.');
+          window.location.reload();
+        })
+        .catch(function() {
+          btn.disabled = false;
+          setStatus('Could not save signature.', true);
+        });
+    });
+  })();
+});
+</script>
+{% endblock %}

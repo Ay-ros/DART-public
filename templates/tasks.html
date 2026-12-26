@@ -1,0 +1,927 @@
+{% extends 'base.html' %}
+{% load static %}
+
+{% block title %}DART - Task Management{% endblock %}
+
+{% block extra_css %}
+<!-- Select2 CSS -->
+<link href="https://cdn.jsdelivr.net/npm/select2@4.1.0-rc.0/dist/css/select2.min.css" rel="stylesheet" />
+
+{% endblock %}
+
+{% block content %}
+<!-- Enhanced Task Filter and Search Section -->
+<div class="row">
+  <div class="col-12">
+    <div class="card">
+      <div class="card-header">
+        <div class="d-flex justify-content-between align-items-center flex-wrap">
+          <h6 class="text-dark mb-0">Task Management</h6>
+          <div class="card-header-actions d-flex align-items-center">
+            <button type="button" class="btn btn-primary btn-sm" data-toggle="modal" data-target="#completeTaskModal">
+              <i class="zmdi zmdi-check mr-1"></i> Complete task
+            </button>
+            <button type="button" id="filterToggle" class="btn btn-outline-secondary btn-sm">
+              <i class="fa fa-filter mr-1"></i> Filters
+            </button>
+          </div>
+        </div>
+        <div id="filterPanel" class="filter-panel mt-3" style="display: none;">
+          <div class="row">
+            <div class="col-md-3 mb-3">
+              <label for="statusFilter" class="form-label">Status</label>
+              <select class="form-control" id="statusFilter">
+                <option value="">All Status</option>
+                <option value="PENDING">Pending</option>
+                <option value="IN_PROGRESS">In Progress</option>
+                <option value="COMPLETED">Completed</option>
+              </select>
+            </div>
+            <div class="col-md-3 mb-3">
+              <label for="priorityFilter" class="form-label">Priority</label>
+              <select class="form-control" id="priorityFilter">
+                <option value="">All Priorities</option>
+                <option value="URGENT">Urgent</option>
+                <option value="HIGH">High</option>
+                <option value="MEDIUM">Medium</option>
+                <option value="LOW">Low</option>
+              </select>
+            </div>
+            <div class="col-md-3 mb-3">
+              <label for="dateFilter" class="form-label">Date Range</label>
+              <select class="form-control" id="dateFilter">
+                <option value="">All Time</option>
+                <option value="today">Today</option>
+                <option value="week">This Week</option>
+                <option value="month">This Month</option>
+                <option value="year">This Year</option>
+              </select>
+            </div>
+            <div class="col-md-3 mb-3">
+              <label for="searchInput" class="form-label">Search</label>
+              <input type="text" class="form-control" id="searchInput" placeholder="Search tasks...">
+            </div>
+          </div>
+          {% include 'partials/filter_reset.html' %}
+        </div>
+      </div>
+      <div class="card-body">
+        <!-- Task List with Cards -->
+        <div class="row" id="taskContainer">
+          {% for assignment in assigned_tasks %}
+              <!-- Task Card -->
+              <div class="col-md-6 col-lg-4 mb-4 task-row" data-task-id="{{ assignment.task.id }}">
+                <div class="card task-card task-status priority-{{ assignment.task.priority|lower }}" 
+                     data-status="{{ assignment.task.status }}" 
+                     data-priority="{{ assignment.task.priority }}" 
+                     data-deadline="{{ assignment.task.deadline|date:'Y-m-d' }}"
+                     data-created="{{ assignment.task.created_at|date:'Y-m-d' }}">
+                  <div class="card-body">
+                    <div class="task-card-head">
+                      <h6 class="task-card-title">{{ assignment.task.title }}</h6>
+                      <div class="task-card-badges">
+                        {% if assignment.task.priority == 'URGENT' %}
+                          <span class="badge badge-danger">{{ assignment.task.get_priority_display }}</span>
+                        {% elif assignment.task.priority == 'HIGH' %}
+                          <span class="badge badge-danger">{{ assignment.task.get_priority_display }}</span>
+                        {% elif assignment.task.priority == 'MEDIUM' %}
+                          <span class="badge badge-warning">{{ assignment.task.get_priority_display }}</span>
+                        {% else %}
+                          <span class="badge badge-success">{{ assignment.task.get_priority_display }}</span>
+                        {% endif %}
+                        
+                        {% if assignment.task.status == 'PENDING' %}
+                          <span class="status-badge badge badge-warning">{{ assignment.task.get_status_display }}</span>
+                        {% elif assignment.task.status == 'IN_PROGRESS' %}
+                          <span class="status-badge badge badge-info">{{ assignment.task.get_status_display }}</span>
+                        {% elif assignment.task.status == 'COMPLETED' %}
+                          <span class="status-badge badge badge-success">{{ assignment.task.get_status_display }}</span>
+                        {% else %}
+                          <span class="status-badge badge badge-secondary">{{ assignment.task.get_status_display }}</span>
+                        {% endif %}
+                      </div>
+                    </div>
+                    
+                    <div class="task-progress">
+                      <div class="task-progress-label">
+                        <span>Progress</span>
+                        <span>{{ assignment.task.progress|default:0 }}%</span>
+                      </div>
+                      <div class="progress">
+                        <div class="progress-bar 
+                             {% if assignment.task.progress == 0 %}bg-warning
+                             {% elif assignment.task.progress < 100 %}bg-info
+                             {% elif assignment.task.progress == 100 %}bg-success
+                             {% else %}bg-danger{% endif %}" 
+                             role="progressbar" 
+                             style="width: {% if assignment.task.progress == 0 %}5%{% else %}{{ assignment.task.progress }}%{% endif %}"
+                             aria-valuenow="{{ assignment.task.progress }}" 
+                             aria-valuemin="0" 
+                             aria-valuemax="100">
+                        </div>
+                      </div>
+                    </div>
+                    
+                    <div class="task-card-meta">
+                      <div class="task-meta-row">
+                        <i class="zmdi zmdi-account"></i>
+                        <div>
+                          <span class="task-meta-muted">From </span>{{ assignment.task.created_by.get_full_name|default:assignment.task.created_by.username }}
+                          {% if assignment.task.created_by.profile %}
+                          <span class="task-meta-dept"> · {{ assignment.task.created_by.profile.department }}{% if assignment.task.created_by.profile.role %} · {{ assignment.task.created_by.profile.role }}{% endif %}</span>
+                          {% endif %}
+                        </div>
+                      </div>
+                      <div class="task-meta-row">
+                        <i class="zmdi zmdi-calendar-check"></i>
+                        <div>
+                          {% if assignment.task.deadline %}
+                            <span class="task-meta-muted">Due </span>
+                            <span class="{% if assignment.task.deadline < now %}deadline-overdue{% elif assignment.task.deadline|date:'Y-m-d' == now|date:'Y-m-d' %}deadline-approaching{% endif %}">
+                              {{ assignment.task.deadline|date:"M d, Y" }}
+                            </span>
+                          {% else %}
+                            <span class="task-meta-muted">No deadline</span>
+                          {% endif %}
+                        </div>
+                      </div>
+                    </div>
+                    
+                    <div class="task-card-actions">
+                      <button class="btn btn-sm btn-outline-info view-task-btn" data-task-id="{{ assignment.task.id }}">
+                        <i class="zmdi zmdi-info-outline mr-1"></i> Details
+                      </button>
+                      {% if assignment.task.status != 'COMPLETED' %}
+                        <button class="btn btn-sm btn-primary update-progress-btn" data-task-id="{{ assignment.task.id }}" data-toggle="modal" data-target="#updateProgressModal">
+                          <i class="zmdi zmdi-trending-up mr-1"></i> Progress
+                        </button>
+                        <button class="btn btn-sm btn-success complete-task-btn" data-task-id="{{ assignment.task.id }}">
+                          <i class="zmdi zmdi-check mr-1"></i> Complete
+                        </button>
+                      {% endif %}
+                    </div>
+                  </div>
+                </div>
+              </div>
+            {% empty %}
+              <div class="col-12 text-center text-muted py-5">No incoming tasks.</div>
+            {% endfor %}
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Task Details Modal -->
+<div class="modal fade task-modal task-modal-lg" id="taskDetailsModal" tabindex="-1" role="dialog" aria-labelledby="taskDetailsModalLabel" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable" role="document">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h5 class="modal-title" id="taskDetailsModalLabel">Task Details</h5>
+        <button type="button" class="close text-white" data-dismiss="modal" aria-label="Close">
+          <span aria-hidden="true">&times;</span>
+        </button>
+      </div>
+      <div class="modal-body">
+        <div id="taskDetailsContent">
+          <!-- Task details will be loaded here dynamically -->
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-outline-secondary btn-sm" data-dismiss="modal">Close</button>
+        <button type="button" class="btn btn-success btn-sm" id="completeTaskBtn">Mark as Completed</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Update Progress Modal -->
+<div class="modal fade task-modal" id="updateProgressModal" tabindex="-1" role="dialog" aria-labelledby="updateProgressModalLabel" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-centered" role="document">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h5 class="modal-title" id="updateProgressModalLabel">Update Task Progress</h5>
+        <button type="button" class="close text-white" data-dismiss="modal" aria-label="Close">
+          <span aria-hidden="true">&times;</span>
+        </button>
+      </div>
+      <div class="modal-body">
+        <form id="updateProgressForm">
+          <input type="hidden" id="taskIdForProgress" name="task_id" value="">
+          <div class="form-group">
+            <label for="progressPercentage">Progress Percentage</label>
+            <input type="range" class="form-control-range" id="progressPercentage" min="0" max="100" step="5" value="50">
+            <div class="text-center mt-2">
+              <span id="progressValue">50%</span>
+            </div>
+          </div>
+          <div class="form-group">
+            <label for="taskStatus">Status</label>
+            <select class="form-control" id="taskStatus" name="status">
+              <option value="PENDING">Pending</option>
+              <option value="IN_PROGRESS" selected>In Progress</option>
+              <option value="COMPLETED">Completed</option>
+            </select>
+          </div>
+          <div class="form-group mb-0">
+            <label for="progressNotes">Notes</label>
+            <textarea class="form-control" id="progressNotes" name="notes" rows="3" placeholder="Add any notes about the progress..."></textarea>
+          </div>
+        </form>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-outline-secondary btn-sm" data-dismiss="modal">Cancel</button>
+        <button type="button" class="btn btn-primary btn-sm" id="updateProgressBtn">Update Progress</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Complete Task Modal -->
+<div class="modal fade task-modal" id="completeTaskModal" tabindex="-1" role="dialog" aria-labelledby="completeTaskModalLabel" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable" role="document">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h5 class="modal-title" id="completeTaskModalLabel">Complete Tasks</h5>
+        <button type="button" class="close text-white" data-dismiss="modal" aria-label="Close">
+          <span aria-hidden="true">&times;</span>
+        </button>
+      </div>
+      <div class="modal-body">
+        <form id="completeTaskForm">
+          <div class="form-group mb-0">
+            <label>Select tasks to complete</label>
+            <div class="task-selection-list">
+              {% for assignment in assigned_tasks %}
+                {% if assignment.task.status != 'COMPLETED' %}
+                  <div class="custom-control custom-checkbox mb-2">
+                    <input type="checkbox" class="custom-control-input task-checkbox" id="task-{{ assignment.task.id }}" value="{{ assignment.task.id }}">
+                    <label class="custom-control-label" for="task-{{ assignment.task.id }}">
+                      {{ assignment.task.title }}
+                      <small class="text-muted d-block">
+                        Priority: {{ assignment.task.get_priority_display }}
+                        {% if assignment.task.deadline %}
+                          | Due: {{ assignment.task.deadline|date:"M d, Y" }}
+                        {% endif %}
+                      </small>
+                    </label>
+                  </div>
+                {% endif %}
+              {% endfor %}
+            </div>
+          </div>
+        </form>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-outline-secondary btn-sm" data-dismiss="modal">Cancel</button>
+        <button type="button" class="btn btn-success btn-sm" id="submitCompleteTask">Complete Selected</button>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<!-- Select2 JS -->
+<script src="https://cdn.jsdelivr.net/npm/select2@4.1.0-rc.0/dist/js/select2.min.js"></script>
+<script>
+  $(document).ready(function() {
+    // Store CSRF token for AJAX requests - use Django's built-in token
+    window.csrfToken = "{{ csrf_token }}";
+
+    // Filter toggle functionality
+    $('#filterToggle').click(function() {
+        $('#filterPanel').slideToggle();
+    });
+    
+    // Initialize Select2
+    $('#taskSelect').select2({
+      theme: 'classic',
+      placeholder: 'Select a task...',
+      width: '100%'
+    });
+    
+    // Progress slider functionality
+    $('#progressPercentage').on('input', function() {
+      const value = $(this).val();
+      $('#progressValue').text(value + '%');
+      
+      // Update status based on progress
+      if (value == 0) {
+        $('#taskStatus').val('PENDING');
+      } else if (value == 100) {
+        $('#taskStatus').val('COMPLETED');
+      } else {
+        $('#taskStatus').val('IN_PROGRESS');
+      }
+    });
+    
+    // Update task status based on selected status
+    $('#taskStatus').change(function() {
+      const status = $(this).val();
+      if (status === 'PENDING') {
+        $('#progressPercentage').val(0);
+        $('#progressValue').text('0%');
+      } else if (status === 'COMPLETED') {
+        $('#progressPercentage').val(100);
+        $('#progressValue').text('100%');
+      } else if (status === 'IN_PROGRESS') {
+        $('#progressPercentage').val(50);
+        $('#progressValue').text('50%');
+      }
+    });
+    
+    // Set task ID when update progress button is clicked
+    $('.update-progress-btn').click(function() {
+      const taskId = $(this).data('task-id');
+      ;
+      $('#taskIdForProgress').val(taskId);
+      
+      // Fetch current task progress to pre-fill the modal
+      $.ajax({
+        url: '/get-task-details/',
+        type: 'GET',
+        data: { task_id: taskId },
+        success: function(data) {
+          if (data.status === 'success' && data.task) {
+            const progress = data.task.progress || 0;
+            const status = data.task.status || 'IN_PROGRESS';
+            ;
+            $('#progressPercentage').val(progress);
+            $('#progressValue').text(progress + '%');
+            $('#taskStatus').val(status);
+          }
+        },
+        error: function(err) {
+          console.error('[UPDATE PROGRESS] Error fetching task details:', err);
+        }
+      });
+    });
+    
+    // Reset modal when it's shown (ensures fresh state)
+    $('#updateProgressModal').on('show.bs.modal', function(e) {
+      const button = $(e.relatedTarget); // Button that triggered the modal
+      if (button.length) {
+        const taskId = button.data('task-id');
+        ;
+        $('#taskIdForProgress').val(taskId);
+        
+        // Fetch current task progress to pre-fill the modal
+        $.ajax({
+          url: '/get-task-details/',
+          type: 'GET',
+          data: { task_id: taskId },
+          success: function(data) {
+            if (data.status === 'success' && data.task) {
+              const progress = data.task.progress || 0;
+              const status = data.task.status || 'IN_PROGRESS';
+              ;
+              $('#progressPercentage').val(progress);
+              $('#progressValue').text(progress + '%');
+              $('#taskStatus').val(status);
+            }
+          },
+          error: function(err) {
+            console.error('[MODAL SHOW] Error fetching task details:', err);
+          }
+        });
+      }
+    });
+    
+    // Clear modal when it's hidden (cleanup)
+    $('#updateProgressModal').on('hidden.bs.modal', function() {
+      ;
+      $('#updateProgressForm')[0].reset();
+      $('#taskIdForProgress').val('');
+      $('#progressPercentage').val(50);
+      $('#progressValue').text('50%');
+      $('#taskStatus').val('IN_PROGRESS');
+      $('#progressNotes').val('');
+    });
+    
+    // Handle progress update submission
+    $('#updateProgressBtn').click(function() {
+      const taskId = $('#taskIdForProgress').val();
+      const status = $('#taskStatus').val();
+      const notes = $('#progressNotes').val();
+      const progress = $('#progressPercentage').val();
+      
+      ;
+      
+      if (!taskId) {
+        alert('No task selected for progress update.');
+        return;
+      }
+      
+      // Disable button to prevent double submission
+      $(this).prop('disabled', true).text('Updating...');
+      
+      $.ajax({
+        url: '/update-task-progress/',
+        type: 'POST',
+        data: {
+          task_id: taskId,
+          status: status,
+          notes: notes,
+          progress: progress,
+          csrfmiddlewaretoken: window.csrfToken
+        },
+        headers: {
+          'X-CSRFToken': window.csrfToken
+        },
+        success: function(data) {
+          if (data.status === 'success') {
+            // Close modal
+            $('#updateProgressModal').modal('hide');
+            
+            // Show success message
+            alert('Task progress updated successfully!');
+            
+            // Refresh page
+            window.location.reload();
+          } else {
+            alert(`Error: ${data.message || 'Unknown error'}`);
+            // Re-enable button
+            $('#updateProgressBtn').prop('disabled', false).text('Update Progress');
+          }
+        },
+        error: function(xhr, status, error) {
+          console.error("Error updating task progress:", error);
+          console.error("Response:", xhr.responseText);
+          alert('Error updating task progress. Please try again.');
+          // Re-enable button
+          $('#updateProgressBtn').prop('disabled', false).text('Update Progress');
+        }
+      });
+    });
+    
+    // Filter tasks
+    function filterTasks() {
+      const status = $('#statusFilter').val();
+      const priority = $('#priorityFilter').val();
+      const dateFilter = $('#dateFilter').val();
+      const search = $('#searchInput').val().toLowerCase();
+      
+      // Get current date for date filtering
+      const now = new Date();
+      const today = new Date(now.getFullYear(), now.getMonth(), now.getDate()).toISOString().split('T')[0];
+      
+      // Calculate date ranges
+      const weekStart = new Date(now);
+      weekStart.setDate(now.getDate() - now.getDay()); // Start of current week (Sunday)
+      const weekStartStr = weekStart.toISOString().split('T')[0];
+      
+      const monthStart = new Date(now.getFullYear(), now.getMonth(), 1).toISOString().split('T')[0];
+      const yearStart = new Date(now.getFullYear(), 0, 1).toISOString().split('T')[0];
+      
+      $('.task-row').each(function() {
+        const $row = $(this);
+        const $card = $row.find('.task-card');
+        const rowStatus = $card.data('status');
+        const rowPriority = $card.data('priority');
+        const rowDeadline = $card.data('deadline');
+        const rowCreated = $card.data('created');
+        const rowTitle = $row.find('.card-title').text().toLowerCase();
+        const rowAssignedBy = $row.find('small:contains("Assigned By")').text().toLowerCase();
+        
+        // Status and priority filtering
+        const statusMatch = !status || rowStatus === status;
+        const priorityMatch = !priority || rowPriority === priority;
+        
+        // Date filtering based on deadline or creation date
+        let dateMatch = true;
+        if (dateFilter) {
+          const dateToCheck = rowDeadline || rowCreated; // Use deadline if available, otherwise creation date
+          
+          if (dateFilter === 'today') {
+            dateMatch = dateToCheck === today;
+          } else if (dateFilter === 'week') {
+            dateMatch = dateToCheck >= weekStartStr;
+          } else if (dateFilter === 'month') {
+            dateMatch = dateToCheck >= monthStart;
+          } else if (dateFilter === 'year') {
+            dateMatch = dateToCheck >= yearStart;
+          }
+        }
+        
+        // Text search
+        const searchMatch = !search || rowTitle.includes(search) || rowAssignedBy.includes(search);
+        
+        if (statusMatch && priorityMatch && dateMatch && searchMatch) {
+          $row.show();
+        } else {
+          $row.hide();
+        }
+      });
+      
+      // Show "no results" message if all rows are hidden
+      if ($('.task-row:visible').length === 0) {
+        if ($('#noResultsRow').length === 0) {
+          $('#taskContainer').append(`
+            <div id="noResultsRow" class="col-12 text-center text-muted py-5">No tasks match your search criteria.</div>
+          `);
+        }
+      } else {
+        $('#noResultsRow').remove();
+      }
+    }
+    
+    // Enhanced filter events with reset button functionality
+    $('#statusFilter, #priorityFilter, #dateFilter').change(function() {
+      filterTasks();
+      updateResetButtonVisibility();
+    });
+    
+    $('#searchInput').keyup(function(e) {
+      if (e.keyCode === 13) {
+        filterTasks();
+        updateResetButtonVisibility();
+      }
+    });
+    
+    $('#searchInput').on('input', function() {
+      updateResetButtonVisibility();
+    });
+
+    // Reset filters button
+    $('#resetFilters').click(function() {
+      $('#statusFilter, #priorityFilter, #dateFilter').val('');
+      $('#searchInput').val('');
+      $('.task-row').show();
+      $('#noResultsRow').remove();
+      $('#filterPanel').slideUp();
+    });
+
+    function updateResetButtonVisibility() {
+      /* Reset stays visible whenever the filter panel is open */
+    }
+    
+    // View task details
+    $('.view-task-btn').click(function() {
+      const taskId = $(this).data('task-id');
+      ;
+      
+      // Show loading state in modal
+      $('#taskDetailsContent').html(`
+        <div class="text-center p-5">
+          <div class="spinner-border text-primary" role="status">
+            <span class="sr-only">Loading...</span>
+          </div>
+          <p class="mt-3">Loading task details...</p>
+        </div>
+      `);
+      
+      // Show modal
+      $('#taskDetailsModal').modal('show');
+      
+      // Set task ID for the complete button
+      $('#completeTaskBtn').data('task-id', taskId);
+      
+      // Fetch task details
+      $.ajax({
+        url: '/get-task-details/',
+        type: 'GET',
+        data: {
+          task_id: taskId
+        },
+        headers: {
+          'X-Requested-With': 'XMLHttpRequest'
+        },
+        success: function(data) {
+          ;
+          if (data.status === 'success') {
+            const task = data.task;
+            
+            // Format deadline
+            let deadlineDisplay = 'No deadline';
+            if (task.deadline) {
+              deadlineDisplay = task.deadline;
+              
+              // Add visual indicator if deadline is approaching or passed
+              const today = new Date();
+              const deadlineDate = new Date(task.deadline);
+              const diffTime = deadlineDate - today;
+              const diffDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24));
+              
+              if (diffDays < 0) {
+                deadlineDisplay = `<span class="deadline-overdue">${task.deadline} (Overdue)</span>`;
+              } else if (diffDays === 0) {
+                deadlineDisplay = `<span class="deadline-approaching">${task.deadline} (Today)</span>`;
+              }
+            }
+            
+            // Format status
+            let statusBadge = '';
+            if (task.status === 'PENDING') {
+              statusBadge = '<span class="badge badge-warning">Pending</span>';
+            } else if (task.status === 'IN_PROGRESS') {
+              statusBadge = '<span class="badge badge-info">In Progress</span>';
+            } else if (task.status === 'COMPLETED') {
+              statusBadge = '<span class="badge badge-success">Completed</span>';
+            } else {
+              statusBadge = '<span class="badge badge-secondary">Cancelled</span>';
+            }
+            
+            // Format progress
+            let progressHtml = '';
+            const progressValue = task.progress || 0;  // Use actual progress from database
+            const progressClass = progressValue === 0 ? 'bg-warning' : (progressValue < 100 ? 'bg-info' : 'bg-success');
+            
+            progressHtml = `
+              <div class="mt-3">
+                <p><strong>Progress:</strong> ${progressValue}%</p>
+                <div class="progress">
+                  <div class="progress-bar ${progressClass}" role="progressbar" style="width: ${progressValue}%" aria-valuenow="${progressValue}" aria-valuemin="0" aria-valuemax="100"></div>
+                </div>
+              </div>
+            `;
+            
+            // Format created by with department and role
+            let createdByHtml = task.created_by || 'Not specified';
+            if (task.created_by_department || task.created_by_role) {
+              createdByHtml += ` <small class="text-info">(${task.created_by_department || ''}${task.created_by_role ? ' - ' + task.created_by_role : ''})</small>`;
+            }
+            
+            // Format assignees
+            let assigneesHtml = '';
+            if (task.assignees && task.assignees.length > 0) {
+              // Check if user is creator to show appropriate label
+              const label = task.is_creator ? 'Assigned To:' : 'Your Assignment:';
+              assigneesHtml = `<div class="mt-3"><p><strong>${label}</strong></p><ul class="list-group">`;
+              task.assignees.forEach(assignee => {
+                let completionBadge = '';
+                if (assignee.completed) {
+                  completionBadge = `<span class="badge badge-success ml-2">Completed ${assignee.completed_at || ''}</span>`;
+                } else {
+                  completionBadge = `<span class="badge badge-warning ml-2">Pending</span>`;
+                }
+                assigneesHtml += `
+                  <li class="list-group-item bg-light text-dark border-light">
+                    ${assignee.name || 'Not specified'}
+                    ${completionBadge}
+                    <small class="d-block text-info">
+                      ${assignee.department || ''}${assignee.role ? ' - ' + assignee.role : ''}
+                    </small>
+                  </li>
+                `;
+              });
+              assigneesHtml += '</ul></div>';
+            } else {
+              assigneesHtml = '<p><strong>Assigned To:</strong> No assignees</p>';
+            }
+            
+            // Format timeline
+            let timelineHtml = '';
+            if (data.timeline && data.timeline.length > 0) {
+              timelineHtml = `
+                <div class="task-timeline">
+              `;
+              
+              data.timeline.forEach(event => {
+                timelineHtml += `
+                  <div class="task-timeline-item">
+                    <div class="task-timeline-date">${event.date}</div>
+                    <div class="task-timeline-title">${event.title}</div>
+                    <div class="task-timeline-description">${event.description}</div>
+                  </div>
+                `;
+              });
+              
+              timelineHtml += '</div>';
+            } else {
+              timelineHtml = `
+                <p class="text-muted">No timeline events available</p>
+              `;
+            }
+            
+            // Build details HTML
+            const detailsHtml = `
+              <div class="row">
+                <div class="col-md-12">
+                  <h4>${task.title}</h4>
+                  <div class="d-flex align-items-center mt-2 mb-3">
+                    <span class="badge badge-pill badge-${task.priority === 'HIGH' || task.priority === 'URGENT' ? 'danger' : (task.priority === 'MEDIUM' ? 'warning' : 'success')} mr-2">${task.priority}</span>
+                    ${statusBadge}
+                  </div>
+                  <hr class="bg-light">
+                </div>
+              </div>
+              <div class="row">
+                <div class="col-md-6">
+                  <div class="card card-dark mb-3">
+                    <div class="card-header bg-light border-bottom border-light">
+                      <h6 class="mb-0"><i class="zmdi zmdi-info-outline mr-2"></i>Task Information</h6>
+                    </div>
+                    <div class="card-body">
+                      <p><strong>Created By:</strong> ${createdByHtml}</p>
+                      <p><strong>Created On:</strong> ${task.created_on || 'Not specified'}</p>
+                      <p><strong>Deadline:</strong> ${deadlineDisplay}</p>
+                      <p><strong>Status:</strong> ${statusBadge}</p>
+                      ${progressHtml}
+                    </div>
+                  </div>
+                </div>
+                <div class="col-md-6">
+                  <div class="card card-dark mb-3">
+                    <div class="card-header bg-light border-bottom border-light">
+                      <h6 class="mb-0"><i class="zmdi zmdi-comment-text mr-2"></i>Description</h6>
+                    </div>
+                    <div class="card-body">
+                      <div class="p-3 bg-darker rounded">
+                        ${task.description || '<em class="text-muted">No description provided.</em>'}
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+              <div class="row">
+                <div class="col-md-6">
+                  <div class="card card-dark">
+                    <div class="card-header bg-light border-bottom border-light">
+                      <h6 class="mb-0"><i class="zmdi zmdi-accounts mr-2"></i>Assignees</h6>
+                    </div>
+                    <div class="card-body">
+                      ${assigneesHtml}
+                    </div>
+                  </div>
+                </div>
+                <div class="col-md-6">
+                  <div class="card card-dark">
+                    <div class="card-header bg-light border-bottom border-light">
+                      <h6 class="mb-0"><i class="zmdi zmdi-time-restore mr-2"></i>Timeline</h6>
+                    </div>
+                    <div class="card-body">
+                      ${timelineHtml}
+                    </div>
+                  </div>
+                </div>
+              </div>
+            `;
+            
+            // Update modal content
+            $('#taskDetailsContent').html(detailsHtml);
+            
+            // Hide complete button if task is already completed
+            if (task.status === 'COMPLETED' || task.status === 'CANCELLED') {
+              $('#completeTaskBtn').hide();
+            } else {
+              $('#completeTaskBtn').show();
+            }
+          } else {
+            $('#taskDetailsContent').html(`
+              <div class="alert alert-danger">
+                <i class="zmdi zmdi-alert-circle-o mr-2"></i> 
+                Error loading task details: ${data.message || 'Unknown error'}
+              </div>
+            `);
+          }
+        },
+        error: function(xhr, status, error) {
+          console.error("Error loading task details:", error);
+          console.error("Response:", xhr.responseText);
+          $('#taskDetailsContent').html(`
+            <div class="alert alert-danger">
+              <i class="zmdi zmdi-alert-circle-o mr-2"></i> 
+              Error loading task details. Please try again. (Status: ${status})
+            </div>
+          `);
+        }
+      });
+    });
+    
+    // Complete task from details modal
+    $('#completeTaskBtn').click(function() {
+      const taskId = $(this).data('task-id');
+      
+      $.ajax({
+        url: '/complete-task/',
+        type: 'POST',
+        data: {
+          task_id: taskId,
+          csrfmiddlewaretoken: window.csrfToken
+        },
+        headers: {
+          'X-CSRFToken': window.csrfToken
+        },
+        success: function(data) {
+          if (data.status === 'success') {
+            // Close modal
+            $('#taskDetailsModal').modal('hide');
+            
+            // Show success message
+            alert('Task marked as completed successfully!');
+            
+            // Refresh page
+            window.location.reload();
+          } else {
+            alert(`Error: ${data.message || 'Unknown error'}`);
+          }
+        },
+        error: function(xhr, status, error) {
+          console.error("Error completing task:", error);
+          console.error("Response:", xhr.responseText);
+          alert('Error completing task. Please try again.');
+        }
+      });
+    });
+    
+    // Complete task from list
+    $('.complete-task-btn').click(function() {
+      const taskId = $(this).data('task-id');
+      
+      if (confirm('Are you sure you want to mark this task as completed?')) {
+        $.ajax({
+          url: '/complete-task/',
+          type: 'POST',
+          data: {
+            task_id: taskId,
+            csrfmiddlewaretoken: window.csrfToken
+          },
+          headers: {
+            'X-CSRFToken': window.csrfToken
+          },
+          success: function(data) {
+            if (data.status === 'success') {
+              // Show success message
+              alert('Task marked as completed successfully!');
+              
+              // Refresh page
+              window.location.reload();
+            } else {
+              alert(`Error: ${data.message || 'Unknown error'}`);
+            }
+          },
+          error: function(xhr, status, error) {
+            console.error("Error completing task:", error);
+            console.error("Response:", xhr.responseText);
+            alert('Error completing task. Please try again.');
+          }
+        });
+      }
+    });
+    
+    // Complete task from modal
+    $('#submitCompleteTask').click(function() {
+      const selectedTasks = [];
+      $('.task-checkbox:checked').each(function() {
+        selectedTasks.push($(this).val());
+      });
+      
+      if (selectedTasks.length === 0) {
+        alert('Please select at least one task to complete.');
+        return;
+      }
+      
+      // Show loading state
+      const submitBtn = $(this);
+      const originalText = submitBtn.html();
+      submitBtn.html('<i class="fa fa-spinner fa-spin mr-2"></i> Completing...').prop('disabled', true);
+      
+      // Create an array of promises for each task completion
+      const completionPromises = selectedTasks.map(taskId => {
+        return $.ajax({
+          url: '/complete-task/',
+          type: 'POST',
+          data: {
+            task_id: taskId,
+            csrfmiddlewaretoken: window.csrfToken
+          },
+          headers: {
+            'X-CSRFToken': window.csrfToken
+          }
+        });
+      });
+      
+      // Execute all completions in parallel
+      Promise.all(completionPromises)
+        .then(results => {
+          // Check if all completions were successful
+          const allSuccessful = results.every(data => data.status === 'success');
+          
+          // Reset button
+          submitBtn.html(originalText).prop('disabled', false);
+          
+          if (allSuccessful) {
+            // Close modal
+            $('#completeTaskModal').modal('hide');
+            
+            // Show success message
+            alert('Selected tasks marked as completed successfully!');
+            
+            // Refresh page
+            window.location.reload();
+          } else {
+            alert('Some tasks could not be completed. Please try again.');
+          }
+        })
+        .catch(error => {
+          // Reset button on error
+          submitBtn.html(originalText).prop('disabled', false);
+          
+          console.error('Error completing tasks:', error);
+          alert('Error completing tasks. Please try again.');
+        });
+    });
+  });
+</script>
+{% endblock %}

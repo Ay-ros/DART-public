@@ -1,0 +1,569 @@
+{% extends 'base.html' %}
+{% load static %}
+
+{% block title %}DART - Completed Tasks{% endblock %}
+
+{% block extra_css %}{% endblock %}
+
+{% block content %}
+  <!-- Enhanced Task Filter and Search Section -->
+  <div class="row">
+    <div class="col-12">
+      <div class="card">
+        <div class="card-header">
+          <div class="d-flex justify-content-between align-items-center flex-wrap">
+            <h6 class="text-dark mb-0">Completed Tasks</h6>
+            <div class="card-header-actions d-flex align-items-center">
+              <button type="button" id="filterToggle" class="btn btn-outline-secondary btn-sm">
+                <i class="fa fa-filter mr-1"></i> Filters
+              </button>
+            </div>
+          </div>
+          <div id="filterPanel" class="filter-panel mt-3" style="display: none;">
+            <div class="row">
+              <div class="col-md-3 mb-3">
+                <label for="completionDateFilter" class="form-label">Completion Date</label>
+                <select class="form-control" id="completionDateFilter">
+                  <option value="">All Time</option>
+                  <option value="today">Today</option>
+                  <option value="week">This Week</option>
+                  <option value="month">This Month</option>
+                  <option value="year">This Year</option>
+                </select>
+              </div>
+              <div class="col-md-3 mb-3">
+                <label for="priorityFilter" class="form-label">Priority</label>
+                <select class="form-control" id="priorityFilter">
+                  <option value="">All Priorities</option>
+                  <option value="HIGH">High</option>
+                  <option value="MEDIUM">Medium</option>
+                  <option value="LOW">Low</option>
+                </select>
+              </div>
+              <div class="col-md-3 mb-3">
+                <label for="taskTypeFilter" class="form-label">Task Type</label>
+                <select class="form-control" id="taskTypeFilter">
+                  <option value="">All Types</option>
+                  <option value="assigned">Assigned to me</option>
+                  <option value="created">Created by me</option>
+                </select>
+              </div>
+              <div class="col-md-3 mb-3">
+                <label for="searchInput" class="form-label">Search</label>
+                <input type="text" class="form-control" id="searchInput" placeholder="Search tasks...">
+              </div>
+            </div>
+            {% include 'partials/filter_reset.html' %}
+          </div>
+        </div>
+        <div class="card-body">
+              <!-- Task List -->
+              <div class="row" id="taskContainer">
+                {% if completed_assignments or created_completed_tasks %}
+                  <!-- Tasks assigned to the current user that are completed -->
+                  {% for assignment in completed_assignments %}
+                    <div class="col-md-6 col-lg-4 mb-4 task-row">
+                      <div class="card task-card task-completed priority-{{ assignment.task.priority|lower }}" 
+                           data-priority="{{ assignment.task.priority|lower }}" 
+                           data-completion-date="{{ assignment.task.completed_at|date:'Y-m-d' }}" 
+                           data-type="assigned">
+                        <div class="card-body">
+                          <div class="task-card-head">
+                            <h6 class="task-card-title">{{ assignment.task.title }}</h6>
+                            <div class="task-card-badges">
+                              <span class="badge badge-{% if assignment.task.priority == 'HIGH' or assignment.task.priority == 'URGENT' %}danger{% elif assignment.task.priority == 'MEDIUM' %}warning{% else %}success{% endif %}">
+                                {{ assignment.task.priority|title }}
+                              </span>
+                              <span class="badge badge-success">Completed</span>
+                            </div>
+                          </div>
+                          {% if assignment.task.description %}
+                          <p class="card-text">{{ assignment.task.description|truncatechars:100 }}</p>
+                          {% endif %}
+                          
+                          <div class="task-progress">
+                            <div class="task-progress-label">
+                              <span>Progress</span>
+                              <span>100%</span>
+                            </div>
+                            <div class="progress">
+                              <div class="progress-bar bg-success" role="progressbar" style="width: 100%"></div>
+                            </div>
+                          </div>
+                          
+                          <div class="task-card-meta">
+                            <div class="task-meta-row">
+                              <i class="zmdi zmdi-account"></i>
+                              <div>
+                                <span class="task-meta-muted">From </span>{{ assignment.task.created_by.get_full_name|default:assignment.task.created_by.username }}
+                                {% if assignment.task.created_by.profile %}
+                                <span class="task-meta-dept"> · {{ assignment.task.created_by.profile.department }}{% if assignment.task.created_by.profile.role %} · {{ assignment.task.created_by.profile.role }}{% endif %}</span>
+                                {% endif %}
+                              </div>
+                            </div>
+                            <div class="task-meta-row">
+                              <i class="zmdi zmdi-calendar-check"></i>
+                              <div>Completed <span class="completion-date">{{ assignment.completed_at|date:"M d, Y" }}</span></div>
+                            </div>
+                            {% if assignment.task.deadline %}
+                            <div class="task-meta-row">
+                              <i class="zmdi zmdi-calendar"></i>
+                              <div><span class="task-meta-muted">Due </span>{{ assignment.task.deadline|date:"M d, Y" }}</div>
+                            </div>
+                            {% endif %}
+                          </div>
+                          
+                          <div class="task-card-actions">
+                            <button type="button" class="btn btn-sm btn-outline-info view-task-details" data-task-id="{{ assignment.task.id }}">
+                              <i class="zmdi zmdi-info-outline mr-1"></i> Details
+                            </button>
+                          </div>
+                        </div>
+                      </div>
+                    </div>
+                  {% endfor %}
+                  
+                  {% for task in created_completed_tasks %}
+                    <div class="col-md-6 col-lg-4 mb-4 task-row">
+                      <div class="card task-card task-completed priority-{{ task.priority|lower }}" 
+                           data-priority="{{ task.priority|lower }}" 
+                           data-completion-date="{{ task.completed_at|date:'Y-m-d' }}" 
+                           data-type="created">
+                        <div class="card-body">
+                          <div class="task-card-head">
+                            <h6 class="task-card-title">{{ task.title }}</h6>
+                            <div class="task-card-badges">
+                              <span class="badge badge-{% if task.priority == 'HIGH' or task.priority == 'URGENT' %}danger{% elif task.priority == 'MEDIUM' %}warning{% else %}success{% endif %}">
+                                {{ task.priority|title }}
+                              </span>
+                              <span class="badge badge-success">Completed</span>
+                            </div>
+                          </div>
+                          {% if task.description %}
+                          <p class="card-text">{{ task.description|truncatechars:100 }}</p>
+                          {% endif %}
+                          
+                          <div class="task-progress">
+                            <div class="task-progress-label">
+                              <span>Progress</span>
+                              <span>100%</span>
+                            </div>
+                            <div class="progress">
+                              <div class="progress-bar bg-success" role="progressbar" style="width: 100%"></div>
+                            </div>
+                          </div>
+                          
+                          <div class="task-card-meta">
+                            <div class="task-meta-row">
+                              <i class="zmdi zmdi-accounts"></i>
+                              <div>
+                                <span class="task-meta-muted">Assigned to</span>
+                                <div class="assignee-list">
+                                  {% for assignment in task.assignments.all %}
+                                    <small>
+                                      {{ assignment.assigned_to.get_full_name|default:assignment.assigned_to.username }}
+                                      {% if assignment.assigned_to.profile %}
+                                      <span class="task-meta-dept">({{ assignment.assigned_to.profile.department }}{% if assignment.assigned_to.profile.role %} · {{ assignment.assigned_to.profile.role }}{% endif %})</span>
+                                      {% endif %}
+                                    </small>
+                                  {% empty %}
+                                    <small class="task-meta-muted">No assignees</small>
+                                  {% endfor %}
+                                </div>
+                              </div>
+                            </div>
+                            <div class="task-meta-row">
+                              <i class="zmdi zmdi-calendar-check"></i>
+                              <div>Completed <span class="completion-date">{{ task.completed_at|date:"M d, Y" }}</span></div>
+                            </div>
+                            {% if task.deadline %}
+                            <div class="task-meta-row">
+                              <i class="zmdi zmdi-calendar"></i>
+                              <div><span class="task-meta-muted">Due </span>{{ task.deadline|date:"M d, Y" }}</div>
+                            </div>
+                            {% endif %}
+                          </div>
+                          
+                          <div class="task-card-actions">
+                            <button type="button" class="btn btn-sm btn-outline-info view-task-details" data-task-id="{{ task.id }}">
+                              <i class="zmdi zmdi-info-outline mr-1"></i> Details
+                            </button>
+                          </div>
+                        </div>
+                      </div>
+                    </div>
+                  {% endfor %}
+                {% else %}
+                                              <div class="col-12 text-center text-muted py-5">No completed tasks yet.</div>
+                {% endif %}
+          </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+      <!-- Task Details Modal -->
+      <div class="modal fade task-modal task-modal-lg" id="taskDetailsModal" tabindex="-1" role="dialog" aria-labelledby="taskDetailsModalLabel" aria-hidden="true">
+        <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable" role="document">
+          <div class="modal-content">
+            <div class="modal-header">
+              <h5 class="modal-title" id="taskDetailsModalLabel">Task Details</h5>
+              <button type="button" class="close text-white" data-dismiss="modal" aria-label="Close">
+                <span aria-hidden="true">&times;</span>
+              </button>
+            </div>
+            <div class="modal-body">
+        <div id="taskDetailsContent">
+          <div class="text-center py-3" id="taskDetailsLoading">
+                  <i class="zmdi zmdi-spinner zmdi-hc-spin" style="font-size: 2rem;"></i>
+            <p class="mt-2 mb-0">Loading task details...</p>
+                </div>
+              </div>
+            </div>
+            <div class="modal-footer">
+              <button type="button" class="btn btn-outline-secondary btn-sm" data-dismiss="modal">Close</button>
+            </div>
+          </div>
+        </div>
+      </div>
+{% endblock %}
+
+{% block extra_js %}
+  <script>
+  $(document).ready(function() {
+    // Set CSRF token for AJAX requests
+      window.csrfToken = "{{ csrf_token }}";
+
+      // Filter toggle functionality
+      $('#filterToggle').click(function() {
+          $('#filterPanel').slideToggle();
+      });
+      
+      // Task filtering functionality
+      $('#completionDateFilter, #priorityFilter, #taskTypeFilter').change(function() {
+        filterTasks();
+        updateResetButtonVisibility();
+      });
+      
+      // Search as you type / Enter
+      $('#searchInput').on('input', function() {
+        filterTasks();
+        updateResetButtonVisibility();
+      });
+      $('#searchInput').keypress(function(e) {
+        if (e.which === 13) {
+          filterTasks();
+          updateResetButtonVisibility();
+        }
+      });
+      
+      // Reset filters button
+      $('#resetFilters').click(function() {
+        $('#completionDateFilter, #priorityFilter, #taskTypeFilter').val('');
+        $('#searchInput').val('');
+        $('.task-card').parent().show();
+        $('#emptyFilterMessage').remove();
+        $('#filterPanel').slideUp();
+      });
+      
+      // Function to filter tasks
+      function filterTasks() {
+        var completionDate = $('#completionDateFilter').val();
+        var priority = $('#priorityFilter').val();
+        var taskType = $('#taskTypeFilter').val();
+        var searchText = $('#searchInput').val().toLowerCase().trim();
+        
+        // Get current date for date filtering
+        var now = new Date();
+        var today = new Date(now.getFullYear(), now.getMonth(), now.getDate()).toISOString().split('T')[0];
+        
+        // Calculate week start (Sunday)
+        var weekStart = new Date(now);
+        weekStart.setDate(now.getDate() - now.getDay());
+        var weekStartStr = weekStart.toISOString().split('T')[0];
+        
+        var monthStart = new Date(now.getFullYear(), now.getMonth(), 1).toISOString().split('T')[0];
+        var yearStart = new Date(now.getFullYear(), 0, 1).toISOString().split('T')[0];
+        
+        var visibleCount = 0;
+        
+        // Apply filters one by one
+        $('.task-card').each(function() {
+          var $task = $(this);
+          var $taskParent = $task.parent();
+          var taskPriority = $task.data('priority') || '';
+          var taskCompletionDate = $task.data('completion-date') || '';
+          var taskTypeValue = $task.data('type') || '';
+          var taskTitle = $task.find('.card-title').text().toLowerCase().trim();
+          var taskDescription = $task.find('.card-text').text().toLowerCase().trim();
+          
+          // Apply completion date filter
+          var dateMatch = true;
+          if (completionDate && taskCompletionDate) {
+            if (completionDate === 'today') {
+              dateMatch = taskCompletionDate === today;
+            } else if (completionDate === 'week') {
+              dateMatch = taskCompletionDate >= weekStartStr;
+            } else if (completionDate === 'month') {
+              dateMatch = taskCompletionDate >= monthStart;
+            } else if (completionDate === 'year') {
+              dateMatch = taskCompletionDate >= yearStart;
+            }
+          }
+          
+          // Apply priority filter
+          var priorityMatch = true;
+          if (priority) {
+            priorityMatch = taskPriority === priority.toLowerCase() || taskPriority === priority;
+          }
+          
+          // Apply task type filter
+          var typeMatch = true;
+          if (taskType) {
+            typeMatch = taskTypeValue === taskType;
+          }
+          
+          // Apply search filter
+          var searchMatch = true;
+          if (searchText) {
+            searchMatch = taskTitle.includes(searchText) || taskDescription.includes(searchText);
+          }
+          
+          // Show or hide task based on all filters
+          if (dateMatch && priorityMatch && typeMatch && searchMatch) {
+            $taskParent.show();
+            visibleCount++;
+          } else {
+            $taskParent.hide();
+          }
+        });
+        
+        // Show empty message if no tasks match
+        $('#emptyFilterMessage').remove();
+        if (visibleCount === 0) {
+          $('#taskContainer').append(`
+                        <div id="emptyFilterMessage" class="col-12 text-center text-muted py-5">No tasks match your search criteria.</div>
+          `);
+        }
+      }
+      
+      function updateResetButtonVisibility() {
+        /* Reset stays visible whenever the filter panel is open */
+      }
+    
+    // View task details
+    $(document).on('click', '.view-task-details', function() {
+      const taskId = $(this).data('task-id');
+      ;
+      
+      // Store task ID in modal for reopening functionality
+      $('#taskDetailsModal').data('task-id', taskId);
+      
+      // Show loading state in modal
+      $('#taskDetailsContent').html(`
+        <div class="text-center p-5">
+          <div class="spinner-border text-primary" role="status">
+            <span class="sr-only">Loading...</span>
+          </div>
+          <p class="mt-3">Loading task details...</p>
+        </div>
+      `);
+      
+      // Show modal
+      $('#taskDetailsModal').modal('show');
+      
+      // Fetch task details
+      $.ajax({
+        url: '/get-task-details/',
+        type: 'GET',
+        data: {
+          task_id: taskId
+        },
+        headers: {
+          'X-Requested-With': 'XMLHttpRequest'
+        },
+        success: function(data) {
+          ;
+          if (data.status === 'success') {
+            const task = data.task;
+            
+            // Format deadline
+            let deadlineDisplay = 'No deadline';
+            if (task.deadline) {
+              deadlineDisplay = task.deadline;
+              
+              // Add visual indicator if deadline is approaching or passed
+              const today = new Date();
+              const deadlineDate = new Date(task.deadline);
+              const diffTime = deadlineDate - today;
+              const diffDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24));
+              
+              if (diffDays < 0) {
+                deadlineDisplay = `<span class="deadline-overdue">${task.deadline} (Overdue)</span>`;
+              } else if (diffDays === 0) {
+                deadlineDisplay = `<span class="deadline-approaching">${task.deadline} (Today)</span>`;
+              }
+            }
+            
+            // Format status
+            let statusBadge = '<span class="badge badge-success">Completed</span>';
+            
+            // Format progress
+            let progressHtml = `
+              <div class="mt-3">
+                <p><strong>Progress:</strong> 100%</p>
+                <div class="progress">
+                  <div class="progress-bar bg-success" role="progressbar" style="width: 100%" aria-valuenow="100" aria-valuemin="0" aria-valuemax="100"></div>
+                </div>
+              </div>
+            `;
+            
+            // Format created by with department and role
+            let createdByHtml = task.created_by || 'Not specified';
+            if (task.created_by_department || task.created_by_role) {
+              createdByHtml += ` <small class="text-info">(${task.created_by_department || ''}${task.created_by_role ? ' - ' + task.created_by_role : ''})</small>`;
+            }
+            
+            // Format assignees
+            let assigneesHtml = '';
+            if (task.assignees && task.assignees.length > 0) {
+              // Check if user is creator to show appropriate label
+              const label = task.is_creator ? 'Assigned To:' : 'Your Assignment:';
+              assigneesHtml = `<div class="mt-3"><p><strong>${label}</strong></p><ul class="list-group">`;
+              task.assignees.forEach(assignee => {
+                assigneesHtml += `
+                  <li class="list-group-item bg-light text-dark border-light">
+                    ${assignee.name || 'Not specified'}
+                    <small class="d-block text-info">
+                      ${assignee.department || ''}${assignee.role ? ' - ' + assignee.role : ''}
+                    </small>
+                  </li>
+                `;
+              });
+              assigneesHtml += '</ul></div>';
+            } else {
+              assigneesHtml = '<p><strong>Assigned To:</strong> No assignees</p>';
+            }
+            
+            // Format timeline
+            let timelineHtml = '';
+            if (data.timeline && data.timeline.length > 0) {
+              timelineHtml = `
+                <div class="task-timeline">
+              `;
+              
+              data.timeline.forEach(event => {
+                timelineHtml += `
+                  <div class="task-timeline-item">
+                    <div class="task-timeline-date">${event.date}</div>
+                    <div class="task-timeline-title">${event.title}</div>
+                    <div class="task-timeline-description">${event.description}</div>
+                  </div>
+                `;
+              });
+              
+              timelineHtml += '</div>';
+            } else {
+              timelineHtml = `
+                <p class="text-muted">No timeline events available</p>
+              `;
+            }
+            
+            // Format completion date
+            let completionDateHtml = '';
+            if (task.completed_at) {
+              // The backend already formats the date properly, just use it directly
+              completionDateHtml = `<p><strong>Completed On:</strong> <span class="text-success">${task.completed_at}</span></p>`;
+            }
+            
+            // Build details HTML
+            const detailsHtml = `
+              <div class="row">
+                <div class="col-md-12">
+                  <h4>${task.title}</h4>
+                  <div class="d-flex align-items-center mt-2 mb-3">
+                    <span class="badge badge-pill badge-${task.priority === 'HIGH' || task.priority === 'URGENT' ? 'danger' : (task.priority === 'MEDIUM' ? 'warning' : 'success')} mr-2">${task.priority}</span>
+                    ${statusBadge}
+                  </div>
+                  <hr class="bg-light">
+                </div>
+              </div>
+              <div class="row">
+                <div class="col-md-6">
+                  <div class="card card-dark mb-3">
+                    <div class="card-header bg-light border-bottom border-light">
+                      <h6 class="mb-0"><i class="zmdi zmdi-info-outline mr-2"></i>Task Information</h6>
+                    </div>
+                    <div class="card-body">
+                      <p><strong>Created By:</strong> ${createdByHtml}</p>
+                      <p><strong>Created On:</strong> ${task.created_on || 'Not specified'}</p>
+                      <p><strong>Deadline:</strong> ${deadlineDisplay}</p>
+                      ${completionDateHtml}
+                      ${progressHtml}
+                    </div>
+                  </div>
+                </div>
+                <div class="col-md-6">
+                  <div class="card card-dark mb-3">
+                    <div class="card-header bg-light border-bottom border-light">
+                      <h6 class="mb-0"><i class="zmdi zmdi-comment-text mr-2"></i>Description</h6>
+                    </div>
+                    <div class="card-body">
+                      <div class="p-3 bg-darker rounded">
+                        ${task.description || '<em class="text-muted">No description provided.</em>'}
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+              <div class="row">
+                <div class="col-md-6">
+                  <div class="card card-dark">
+                    <div class="card-header bg-light border-bottom border-light">
+                      <h6 class="mb-0"><i class="zmdi zmdi-accounts mr-2"></i>Assignees</h6>
+                    </div>
+                    <div class="card-body">
+                      ${assigneesHtml}
+                    </div>
+                  </div>
+                </div>
+                <div class="col-md-6">
+                  <div class="card card-dark">
+                    <div class="card-header bg-light border-bottom border-light">
+                      <h6 class="mb-0"><i class="zmdi zmdi-time-restore mr-2"></i>Timeline</h6>
+                    </div>
+                    <div class="card-body">
+                      ${timelineHtml}
+                    </div>
+                  </div>
+                </div>
+              </div>
+            `;
+            
+            // Update modal content
+            $('#taskDetailsContent').html(detailsHtml);
+            
+          } else {
+            $('#taskDetailsContent').html(`
+              <div class="alert alert-danger">
+                <i class="zmdi zmdi-alert-circle-o mr-2"></i> 
+                Error loading task details: ${data.message || 'Unknown error'}
+              </div>
+            `);
+          }
+        },
+        error: function(xhr, status, error) {
+          console.error("Error loading task details:", error);
+          console.error("Response:", xhr.responseText);
+          $('#taskDetailsContent').html(`
+            <div class="alert alert-danger">
+              <i class="zmdi zmdi-alert-circle-o mr-2"></i> 
+              Error loading task details. Please try again. (Status: ${status})
+            </div>
+          `);
+        }
+      });
+    });
+  });
+</script>
+{% endblock %} 
