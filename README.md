@@ -10,6 +10,18 @@ DART helps an office follow a document from its first submission to its final ac
 >
 > To run and evaluate this copy, follow [Run locally](#run-locally) and create your own administrator account with `createsuperuser`. You can then [try a document handoff](#try-a-document-handoff) using sample data. Your local changes will not affect the live application.
 
+## Instructor test accounts
+
+For a live walkthrough, [sign in to DART](https://dart-hosted-free.onrender.com/login/) as `instructor` using the password shared privately by the IT 101 team. Ask the team for the two optional recipient logins if you want to see the workflow from both sides.
+
+| Username | Demo role | What to try |
+| --- | --- | --- |
+| `instructor` | Sender | Create a document and follow its action history. |
+| `demo.reviewer` | First recipient · Mia Santos | Receive the document, record a review and close the first step. |
+| `demo.approver` | Second recipient · Leo Reyes | Receive the document after Mia finishes and record the final action. |
+
+These are standard user roles. No administrator access is needed for the walkthrough. Use fictional documents only. The public source copy contains no preconfigured users.
+
 ## How routing works
 
 | Workflow | Who can act |
@@ -41,10 +53,12 @@ For PostgreSQL, use a connection URL for an empty development database before ru
 
 ## Try a document handoff
 
-1. Open [Django admin](http://127.0.0.1:8000/admin/) and add a second user with a distinct username, email, department, role and password. Use fictional data.
-2. As the sender, create an outgoing document with a sample PDF and select the second user as a recipient. Note the tracking number.
-3. Sign in as the recipient in a separate browser session. Open Incoming, receive the document and add an action.
-4. Return to the sender's session and check the action history for the same tracking number.
+For a local walkthrough, first use [Django admin](http://127.0.0.1:8000/admin/) to create the [three test accounts](#instructor-test-accounts) with separate local passwords. Leave staff and superuser status unchecked and assign no groups or permissions. Sign out of the administrator account before starting.
+
+1. As `instructor`, create an outgoing document with a sample PDF. Choose **Sequential approval** and put Mia Santos first and Leo Reyes second. Save the tracking number.
+2. Sign in as `demo.reviewer` in a separate browser session. Open **Incoming**, receive the document, add a review note and close your step.
+3. Switch to `demo.approver`. Find the same tracking number in **Incoming**, receive the document and record your action.
+4. Return to `instructor` and check the action history. Both recipients’ actions should appear in order.
 
 To run the tests, use the same environment and run `.\.venv\Scripts\python.exe manage.py test login`.
 
