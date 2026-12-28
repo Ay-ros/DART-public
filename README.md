@@ -10,6 +10,26 @@ DART helps an office follow a document from its first submission to its final ac
 >
 > To run and evaluate this copy, follow [Run locally](#run-locally) and create your own administrator account with `createsuperuser`. You can then [try a document handoff](#try-a-document-handoff) using sample data. Your local changes will not affect the live application.
 
+## Project objectives
+
+DART helps administrative staff at Butuan City Colleges answer three questions about each document.
+
+- **Where is it now?** Give senders and recipients one tracking number to look up the file, its current status and its action history.
+- **Who acts next?** Show who received the document, which review steps remain and who owns each related task.
+- **When is it due?** Show deadlines, priorities and progress together so staff can follow up before work falls behind.
+
+## Technologies and tools
+
+| Component | Tools and purpose |
+| --- | --- |
+| Web application | Python 3.12 and Django 5.2 handle sign-in, permissions, routing and task updates. |
+| User interface | Django templates, HTML, CSS, Bootstrap, JavaScript and jQuery provide the document tables, cards and forms. |
+| Database and storage | The local walkthrough uses SQLite and local files. The hosted configuration uses PostgreSQL and private object storage. |
+| Document processing | PyMuPDF, Pillow and qrcode support PDF handling, signature images and QR codes. |
+| Deployment and testing | Render runs Gunicorn and WhiteNoise serves static files. Django’s test runner runs the checks in [login/tests.py](login/tests.py). |
+
+See [requirements.txt](requirements.txt) for the exact Python package versions.
+
 ## Instructor test accounts
 
 For a live walkthrough, [sign in to DART](https://dart-hosted-free.onrender.com/login/) as `instructor` using the password shared privately by the IT 101 team. Ask the team for the two optional recipient logins if you want to see the workflow from both sides.
@@ -34,7 +54,14 @@ DART also provides QR lookup, PDF previews and visible signature stamps, task as
 
 ## Run locally
 
-Use Python 3.12. The following PowerShell commands start a local demonstration with an empty SQLite database and local file storage. They need no cloud credentials. Run them from the project root.
+Install Python 3.12 and Git. Open PowerShell and clone the repository.
+
+```powershell
+git clone https://github.com/Ay-ros/DART-public.git
+cd DART-public
+```
+
+If you downloaded a ZIP from GitHub, extract it and open PowerShell in the folder containing `manage.py` instead. The commands below use an empty SQLite database and local file storage. They need no cloud credentials.
 
 ```powershell
 py -3.12 -m venv .venv
