@@ -97,14 +97,20 @@ Use test data for demonstrations. Keep real documents, profile images, signature
 
 ## IT 101 project team
 
-| Name | Role |
-| --- | --- |
-| Prince Charles A. Aniñon | Development team member |
-| Ayo Rosario M. Balajeboco | Project leader |
-| Achilles Mohan M. Mella | Team member |
-| Fatima Nicole M. Cantutay | Team member |
-| Jasper O. Densing | Team member |
+The table follows the speaking order in the video presentation.
+
+| Presenter | Team member | Contributions |
+| --- | --- | --- |
+| 1 · Ayo | Ayo Rosario M. Balajeboco | Led the project, managed the schedule and deployed DART. Drafted the report, added test cases and published the source code, setup guide and automated tests. |
+| 2 · Achi | Achilles Mohan M. Mella | Documented the hosting service and setup steps for the IT 101 submission. |
+| 3 · Charles | Prince Charles A. Aniñon | Served as systems analyst and developer. Designed the system architecture, documented the database structure and wrote the troubleshooting guide. |
+| 4 · Jasper | Jasper O. Densing | Checked the test cases and reviewed and proofread sections of the report. |
+| 5 · Fatima | Fatima Nicole M. Cantutay | Worked on the diagrams that illustrate the data model. |
+
+Ayo and Charles also documented the system’s functions, interfaces and services.
 
 ## Original project contributor
 
-**Adrian Seibarh N. Labadia** served as a developer and quality assessor on the original DART team. He is not a member of the IT 101 group.
+**Adrian Seibarh N. Labadia** served as a developer and quality assessor on the original DART team before the IT 101 project. He contributed to the project overview and technology descriptions and added diagrams and flowcharts. He worked with Ayo and Charles to test DART, incorporate feedback and prepare the documentation and results report.
+
+The five presenters listed above form the IT 101 group.
